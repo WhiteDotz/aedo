@@ -27,6 +27,7 @@ import voice.core.data.folders.AudiobookFolders
 import voice.core.data.folders.FolderType
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
+import voice.core.data.repo.ListeningSessionRepo
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.DeviceLabelStore
@@ -59,6 +60,7 @@ public class FolderSync internal constructor(
   private val playStateManager: PlayStateManager,
   private val mediaScanTrigger: MediaScanTrigger,
   private val remoteSources: RemoteSourceRepo,
+  private val listeningSessionRepo: ListeningSessionRepo,
   @CurrentBookStore
   private val currentBookStore: DataStore<BookId?>,
   @ProfileStore
@@ -154,6 +156,7 @@ public class FolderSync internal constructor(
     val books = keyed(bookRepository.all())
     if (books.isEmpty()) return
     val bookmarks = bookmarkRepo.flow().first().groupBy { it.chapterId }
+    val sessions = listeningSessionRepo.allSessions().first().groupBy { it.bookId }
     // writing without its own file would lose the times in it, so the scope waits for the next sync
     val files = inScope(syncScope) { syncStore.read(syncScope) } ?: return
     val ownFile = files[ownFileName]
@@ -162,7 +165,7 @@ public class FolderSync internal constructor(
     val now = clock.millis()
     val synced = books.groupBy(keySelector = { it.key }, valueTransform = { it.book })
       .mapValues { (key, copies) ->
-        val mine = copies.toSyncedBook(bookmarks, own[key], ownFileExists = ownFile != null, now = now)
+        val mine = copies.toSyncedBook(bookmarks, sessions, deviceId(), own[key], ownFileExists = ownFile != null, now = now)
         val newest = others.mapNotNull { it.books[key] }.fold(mine, SyncedBook::with)
         // before writing, so if the app stops in between, the next sync sends back what it took, not what it replaced
         takeOver(copies, mine, newest)

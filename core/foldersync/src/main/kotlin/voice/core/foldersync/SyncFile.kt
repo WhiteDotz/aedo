@@ -22,6 +22,7 @@ data class SyncFile(
  * Every part has its own time, so an app that doesn't know a part yet never overwrites it.
  *
  * @param deletedBookmarks when each bookmark was deleted, by its id, so another device doesn't bring it back
+ * @param sessions this device's own listening sessions, keyed `<device>:<local id>`; append-only, never merged in
  */
 @Serializable
 data class SyncedBook(
@@ -37,6 +38,7 @@ data class SyncedBook(
     UUID,
     Long,
     > = emptyMap(),
+  val sessions: Map<String, SyncedSession> = emptyMap(),
 )
 
 /**
@@ -95,3 +97,20 @@ fun parseSyncFile(text: String): SyncFile? = try {
 } catch (_: IllegalArgumentException) {
   null
 }
+
+/**
+ * One listening session, for stats on another device or on the server (Ada).
+ *
+ * @param file the index of the audio file where it started, [endFile] where it ended
+ * @param startedAt and [endedAt] in ms since the epoch, [durationMs] what was really listened
+ */
+@Serializable
+data class SyncedSession(
+  val file: Int,
+  val startedAt: Long,
+  val endedAt: Long,
+  val durationMs: Long,
+  val startPosition: Long,
+  val endPosition: Long,
+  val endFile: Int?,
+)

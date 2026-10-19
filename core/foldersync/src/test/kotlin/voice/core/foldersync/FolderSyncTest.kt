@@ -431,6 +431,7 @@ class FolderSyncTest {
       playStateManager = playStateManager,
       mediaScanTrigger = mediaScanTrigger,
       remoteSources = remoteSources,
+      listeningSessionRepo = mockk { every { allSessions() } returns flowOf(emptyList()) },
       currentBookStore = currentBookStore,
       profileStore = MemoryDataStore(profile),
       deviceLabelStore = MemoryDataStore("Pixel"),

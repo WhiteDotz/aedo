@@ -4,6 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.runner.RunWith
 import voice.core.data.Book
 import voice.core.data.Bookmark
+import voice.core.data.ListeningSession
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -184,11 +186,46 @@ class SyncedBooksTest {
     assertEquals(1, bookmark.time)
   }
 
+  @Test
+  fun `own sessions are exported keyed by device and id`() {
+    val book = book()
+    val session = ListeningSession(
+      id = 42,
+      bookId = book.id,
+      chapterId = book.chapters[1].id,
+      startedAt = Instant.ofEpochMilli(1000),
+      endedAt = Instant.ofEpochMilli(4000),
+      durationMs = 3000,
+      startPositionMs = 10,
+      endPositionMs = 2990,
+      endChapterId = book.chapters[1].id,
+    )
+
+    val synced = listOf(book).synced(sessions = listOf(session))
+
+    assertEquals(
+      mapOf(
+        "dev-1:42" to
+          SyncedSession(file = 1, startedAt = 1000, endedAt = 4000, durationMs = 3000, startPosition = 10, endPosition = 2990, endFile = 1),
+      ),
+      synced.sessions,
+    )
+  }
+
+  @Test
+  fun `merging another device keeps only my sessions`() {
+    val mine = SyncedBook(sessions = mapOf("dev-1:1" to SyncedSession(0, 1, 2, 1, 0, 1, 0)))
+    val other = SyncedBook(sessions = mapOf("dev-2:7" to SyncedSession(0, 5, 6, 1, 0, 1, 0)))
+
+    assertEquals(mine.sessions, mine.with(other).sessions)
+  }
+
   private fun List<Book>.synced(
     own: SyncedBook? = null,
     ownFileExists: Boolean = true,
     bookmarks: List<Bookmark> = emptyList(),
-  ): SyncedBook = toSyncedBook(bookmarks.groupBy { it.chapterId }, own, ownFileExists, NOW)
+    sessions: List<ListeningSession> = emptyList(),
+  ): SyncedBook = toSyncedBook(bookmarks.groupBy { it.chapterId }, sessions.groupBy { it.bookId }, "dev-1", own, ownFileExists, NOW)
 }
 
 private const val NOW = 5000L

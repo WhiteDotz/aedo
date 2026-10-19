@@ -2,8 +2,10 @@ package voice.core.foldersync
 
 import voice.core.data.Book
 import voice.core.data.BookContent
+import voice.core.data.BookId
 import voice.core.data.Bookmark
 import voice.core.data.ChapterId
+import voice.core.data.ListeningSession
 import java.time.Instant
 import java.util.UUID
 
@@ -13,11 +15,16 @@ import java.util.UUID
  */
 internal fun List<Book>.toSyncedBook(
   bookmarks: Map<ChapterId, List<Bookmark>>,
+  sessions: Map<BookId, List<ListeningSession>>,
+  deviceId: String,
   own: SyncedBook?,
   ownFileExists: Boolean,
   now: Long,
 ): SyncedBook {
   val content = played()
+  val ownSessions = flatMap { copy ->
+    sessions[copy.id].orEmpty().mapNotNull { session -> copy.synced(session)?.let { "$deviceId:${session.id}" to it } }
+  }.toMap()
   // the bookmarks of every copy, so playing another copy doesn't look like deleting them
   val localBookmarks = flatMap { copy ->
     copy.chapters.flatMapIndexed { file, chapter ->
@@ -30,6 +37,20 @@ internal fun List<Book>.toSyncedBook(
     name = content.syncedName(own?.name, ownFileExists, now),
     bookmarks = localBookmarks,
     deletedBookmarks = own?.deletedBookmarks.orEmpty() - localBookmarks.keys + deletedNow,
+    sessions = ownSessions,
+  )
+}
+
+private fun Book.synced(session: ListeningSession): SyncedSession? {
+  val file = chapters.indexOfFirst { it.id == session.chapterId }.takeIf { it >= 0 } ?: return null
+  return SyncedSession(
+    file = file,
+    startedAt = session.startedAt.toEpochMilli(),
+    endedAt = session.endedAt.toEpochMilli(),
+    durationMs = session.durationMs,
+    startPosition = session.startPositionMs,
+    endPosition = session.endPositionMs,
+    endFile = session.endChapterId?.let { end -> chapters.indexOfFirst { it.id == end }.takeIf { it >= 0 } },
   )
 }
 
@@ -96,6 +117,8 @@ internal fun SyncedBook.with(other: SyncedBook): SyncedBook {
     name = newer(name, other.name) { it.changedAt },
     bookmarks = bookmarks - newerBookmarks + other.bookmarks.filterKeys { it in newerBookmarks },
     deletedBookmarks = deletedBookmarks - newerBookmarks + other.deletedBookmarks.filterKeys { it in newerBookmarks },
+    // each device writes only its own sessions; reading them back is for stats (v2), never for this file
+    sessions = sessions,
   )
 }
 
