@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.platform.LocalInspectionMode
 import voice.core.common.rootGraphAs
 import voice.core.data.ThemeMode
 
@@ -31,8 +31,10 @@ fun ThemeMode.nightMode(): Int = when (this) {
   ThemeMode.DARK, ThemeMode.BLACK -> AppCompatDelegate.MODE_NIGHT_YES
 }
 
+/** The theme mode, already seeded from the store before the first activity. Previews have no root graph: they follow the system. */
 @Composable
 fun currentThemeMode(): ThemeMode {
-  val themeModeFlow = remember { rootGraphAs<SharedGraph>().themeModeStore.data }
-  return themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM, context = Dispatchers.Unconfined).value
+  if (LocalInspectionMode.current) return ThemeMode.SYSTEM
+  val themeMode = remember { rootGraphAs<SharedGraph>().themeModeState.mode }
+  return themeMode.collectAsState().value
 }
