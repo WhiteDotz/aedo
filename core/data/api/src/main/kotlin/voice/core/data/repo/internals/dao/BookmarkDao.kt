@@ -26,4 +26,10 @@ public interface BookmarkDao {
 
   @Query("SELECT * FROM bookmark2")
   public suspend fun all(): List<Bookmark>
+
+  @Query("SELECT * FROM bookmark2")
+  public fun flow(): Flow<List<Bookmark>>
+
+  @Query("SELECT * FROM bookmark2 WHERE chapterId IN(:chapters)")
+  public fun flowForChapters(chapters: List<@JvmSuppressWildcards ChapterId>): Flow<List<Bookmark>>
 }

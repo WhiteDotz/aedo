@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Test
 import voice.core.data.BookContent
 import voice.core.data.BookId
+import voice.core.data.Bookmark
 import voice.core.data.Chapter
 import voice.core.data.ChapterId
 import voice.core.data.MarkData
@@ -84,6 +85,40 @@ class LibrarySnapshotCodecTest {
 
     decoded.relName shouldBe "01.mp3"
     decoded.toChapter() shouldBe original
+  }
+
+  @Test
+  fun `a clip bookmark round-trips through dto with kind, range and note`() {
+    val clip = Bookmark(
+      bookId = BookId("file:///library/src1/El%20t%C3%BAnel"),
+      chapterId = ChapterId("file:///library/src1/El%20t%C3%BAnel/01.m4b"),
+      title = "clip",
+      time = 90_000,
+      addedAt = Instant.ofEpochMilli(1_700_000_000_000),
+      setBySleepTimer = false,
+      id = Bookmark.Id.random(),
+      kind = Bookmark.Kind.Clip,
+      endTime = 120_000,
+      note = "la frase del túnel",
+    )
+    clip.toDto().toBookmark() shouldBe clip
+  }
+
+  @Test
+  fun `legacy BookmarkDto json without kind reads as a plain note`() {
+    val text = """{"bookId":"b","chapterId":"c","title":null,"time":5,"addedAtEpochMillis":1,""" +
+      """"setBySleepTimer":false,"id":"123e4567-e89b-12d3-a456-426614174000"}"""
+    val bookmark = json.decodeFromString(BookmarkDto.serializer(), text).toBookmark()
+    bookmark.kind shouldBe Bookmark.Kind.Note
+    bookmark.endTime.shouldBeNull()
+    bookmark.note.shouldBeNull()
+  }
+
+  @Test
+  fun `an unknown bookmark kind from a newer backup reads as a note`() {
+    val text = """{"bookId":"b","chapterId":"c","title":null,"time":5,"addedAtEpochMillis":1,""" +
+      """"setBySleepTimer":false,"id":"123e4567-e89b-12d3-a456-426614174000","kind":"Hologram"}"""
+    json.decodeFromString(BookmarkDto.serializer(), text).toBookmark().kind shouldBe Bookmark.Kind.Note
   }
 
   @Test

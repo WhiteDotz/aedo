@@ -1,5 +1,6 @@
 package voice.core.data.repo
 
+import kotlinx.coroutines.flow.Flow
 import voice.core.data.Book
 import voice.core.data.BookContent
 import voice.core.data.Bookmark
@@ -17,4 +18,10 @@ public interface BookmarkRepo {
   ): Bookmark
 
   public suspend fun bookmarks(book: BookContent): List<Bookmark>
+
+  /** Every bookmark of every book, re-emitted on any change; what the sync layer watches. */
+  public fun flow(): Flow<List<Bookmark>>
+
+  /** The bookmarks of [book]'s chapters, re-emitted on any change. */
+  public fun bookmarksFlow(book: BookContent): Flow<List<Bookmark>>
 }

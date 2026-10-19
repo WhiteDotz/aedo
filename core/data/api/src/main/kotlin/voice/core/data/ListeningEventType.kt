@@ -12,6 +12,9 @@ public enum class ListeningEventType(public val id: Int) {
   // entry. Distinct from SetPosition (scrubber drag / raw seek) so the log can say what the user
   // actually did instead of a generic "position set".
   GoToChapter(6),
+
+  // The position was taken over from another device through the sync layer, not by a tap here.
+  OtherDevice(7),
   ;
 
   public companion object {

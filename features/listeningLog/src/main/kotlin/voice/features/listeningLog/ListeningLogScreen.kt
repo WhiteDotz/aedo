@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoMode
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Pause
@@ -340,6 +341,7 @@ private fun ListeningEventType.icon(): ImageVector = when (this) {
   ListeningEventType.SetPosition -> Icons.Default.MyLocation
   ListeningEventType.AutoAdvance -> Icons.Default.AutoMode
   ListeningEventType.GoToChapter -> Icons.AutoMirrored.Filled.MenuBook
+  ListeningEventType.OtherDevice -> Icons.Default.Devices
 }
 
 private fun ListeningEventType.labelRes(): Int = when (this) {
@@ -350,4 +352,5 @@ private fun ListeningEventType.labelRes(): Int = when (this) {
   ListeningEventType.SetPosition -> StringsR.string.listening_log_event_seek
   ListeningEventType.AutoAdvance -> StringsR.string.listening_log_event_auto_advance
   ListeningEventType.GoToChapter -> StringsR.string.listening_log_event_go_to_chapter
+  ListeningEventType.OtherDevice -> StringsR.string.listening_log_event_other_device
 }

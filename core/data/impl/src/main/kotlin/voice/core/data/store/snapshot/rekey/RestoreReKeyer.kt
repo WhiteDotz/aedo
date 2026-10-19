@@ -6,6 +6,7 @@ import voice.core.data.Bookmark
 import voice.core.data.ChapterId
 import voice.core.data.ChapterNameOverride
 import voice.core.data.ListeningSession
+import voice.core.data.store.snapshot.toBookmarkKind
 import java.time.Instant
 import java.util.UUID
 import kotlin.math.abs
@@ -183,6 +184,9 @@ internal object RestoreReKeyer {
         addedAt = Instant.ofEpochMilli(dto.addedAtEpochMillis),
         setBySleepTimer = dto.setBySleepTimer,
         id = Bookmark.Id(UUID.fromString(dto.id)),
+        kind = dto.kind.toBookmarkKind(),
+        endTime = dto.endTime?.let { clamp(it, re.second) },
+        note = dto.note,
       )
     }
 

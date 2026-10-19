@@ -8,6 +8,9 @@ import voice.core.documentfile.CachedDocumentFile
 public interface AudiobookFolders {
   public fun all(): Flow<Map<FolderType, List<DocumentFileWithUri>>>
 
+  /** Configured folders whose persisted permission is gone, so the UI can ask for it again. */
+  public fun withoutAccess(): Flow<Map<FolderType, List<Uri>>>
+
   public fun add(
     uri: Uri,
     type: FolderType,

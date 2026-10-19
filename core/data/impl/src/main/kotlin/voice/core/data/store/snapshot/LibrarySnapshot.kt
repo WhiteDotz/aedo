@@ -100,6 +100,10 @@ internal data class BookmarkDto(
   val addedAtEpochMillis: Long,
   val setBySleepTimer: Boolean,
   val id: String,
+  // Added for clips; older snapshots have none of these and read as a plain note.
+  val kind: String = "Note",
+  val endTime: Long? = null,
+  val note: String? = null,
 )
 
 @Serializable
@@ -218,6 +222,9 @@ internal fun Bookmark.toDto() = BookmarkDto(
   addedAtEpochMillis = addedAt.toEpochMilli(),
   setBySleepTimer = setBySleepTimer,
   id = id.value.toString(),
+  kind = kind.name,
+  endTime = endTime,
+  note = note,
 )
 
 internal fun BookmarkDto.toBookmark() = Bookmark(
@@ -228,7 +235,13 @@ internal fun BookmarkDto.toBookmark() = Bookmark(
   addedAt = Instant.ofEpochMilli(addedAtEpochMillis),
   setBySleepTimer = setBySleepTimer,
   id = Bookmark.Id(UUID.fromString(id)),
+  kind = kind.toBookmarkKind(),
+  endTime = endTime,
+  note = note,
 )
+
+/** A kind this version doesn't know (a newer backup) reads as a note instead of failing the restore. */
+internal fun String.toBookmarkKind(): Bookmark.Kind = Bookmark.Kind.entries.firstOrNull { it.name == this } ?: Bookmark.Kind.Note
 
 internal fun BookCharacter.toDto() = BookCharacterDto(
   id = id,

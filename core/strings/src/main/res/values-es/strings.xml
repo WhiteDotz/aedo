@@ -146,4 +146,5 @@
     <string name="onboarding_analytics_consent_title">Ayuda a mejorar Voice</string>
     <string name="onboarding_analytics_consent_description">Permítenos recopilar datos de uso anónimos para ayudarnos a mejorar la aplicación. Puedes cambiar tu decisión más tarde en los ajustes.</string>
     <string name="onboarding_analytics_consent_privacy_policy">Política de privacidad</string>
+  <string name="listening_log_event_other_device">Posición tomada de otro dispositivo</string>
 </resources>

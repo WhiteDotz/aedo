@@ -4,6 +4,7 @@ import androidx.room.RoomDatabase
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import voice.core.data.Book
 import voice.core.data.BookContent
@@ -48,6 +49,13 @@ internal constructor(
       Logger.v("Added bookmark=$bookMark")
       bookMark
     }
+  }
+
+  override fun flow(): Flow<List<Bookmark>> = dao.flow()
+
+  override fun bookmarksFlow(book: BookContent): Flow<List<Bookmark>> {
+    // one IN(...) per emission; a book never has more chapters than the SQL variable limit allows here
+    return dao.flowForChapters(book.chapters)
   }
 
   override suspend fun bookmarks(book: BookContent): List<Bookmark> {

@@ -61,6 +61,16 @@ internal constructor(
     return combine(flows) { it.toMap() }
   }
 
+  public override fun withoutAccess(): Flow<Map<FolderType, List<Uri>>> {
+    val flows = FolderType.entries.map { folderType ->
+      dataStore(folderType).data.map { uris ->
+        val persistedUris = persistedUriPermissions.persistedUris()
+        folderType to uris.filter { it !in persistedUris }
+      }
+    }
+    return combine(flows) { it.toMap() }
+  }
+
   private fun Uri.toDocumentFile(folderType: FolderType): CachedDocumentFile {
     val uri = when (folderType) {
       FolderType.SingleFile -> this

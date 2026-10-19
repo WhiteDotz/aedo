@@ -7,7 +7,7 @@ class ListeningEventTypeTest {
 
   @Test
   fun `each entry has the expected stable id`() {
-    ListeningEventType.entries.size shouldBe 7
+    ListeningEventType.entries.size shouldBe 8
     ListeningEventType.Back.id shouldBe 0
     ListeningEventType.Forward.id shouldBe 1
     ListeningEventType.Next.id shouldBe 2
@@ -15,6 +15,7 @@ class ListeningEventTypeTest {
     ListeningEventType.SetPosition.id shouldBe 4
     ListeningEventType.AutoAdvance.id shouldBe 5
     ListeningEventType.GoToChapter.id shouldBe 6
+    ListeningEventType.OtherDevice.id shouldBe 7
   }
 
   @Test
