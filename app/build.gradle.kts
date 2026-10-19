@@ -168,6 +168,7 @@ dependencies {
   implementation(projects.features.bookOverview)
   implementation(projects.core.search)
   implementation(projects.core.remote)
+  implementation(projects.core.foldersync)
   implementation(projects.features.cover)
   implementation(projects.features.chapterEditor)
   implementation(projects.features.backup)

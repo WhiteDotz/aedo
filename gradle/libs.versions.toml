@@ -39,6 +39,7 @@ koTest-assert = "io.kotest:kotest-assertions-core:6.1.11"
 datastore = "androidx.datastore:datastore-core:1.2.1"
 seismic = "com.squareup:seismic:1.0.3"
 turbine = "app.cash.turbine:turbine:1.2.1"
+kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 molecule = "app.cash.molecule:molecule-runtime:2.2.0"
 okhttp = "com.squareup.okhttp3:okhttp-coroutines:5.5.0"
 okhttp-core = "com.squareup.okhttp3:okhttp:5.5.0"
