@@ -9,6 +9,7 @@ import voice.core.data.BookId
 import voice.core.data.Bookmark
 import voice.core.data.ChapterId
 import voice.core.data.MarkData
+import voice.core.data.remote.RemoteFile
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -22,6 +23,12 @@ internal class Converters {
 
   @TypeConverter
   fun toMarks(string: String): List<MarkData> = json.decodeFromString(ListSerializer(MarkData.serializer()), string)
+
+  @TypeConverter
+  fun fromRemoteFiles(files: List<RemoteFile>): String = json.encodeToString(ListSerializer(RemoteFile.serializer()), files)
+
+  @TypeConverter
+  fun toRemoteFiles(string: String): List<RemoteFile> = json.decodeFromString(ListSerializer(RemoteFile.serializer()), string)
 
   @TypeConverter
   fun fromFile(file: File): String = file.absolutePath

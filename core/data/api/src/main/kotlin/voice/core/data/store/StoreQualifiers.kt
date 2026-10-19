@@ -62,6 +62,10 @@ public annotation class ExperimentalPlaybackPersistenceStore
 @Qualifier
 public annotation class IgnoreFileTagsStore
 
+/** `sourceId.user` / `sourceId.pass` → value; lives in noBackupFilesDir, never in a backup. */
+@Qualifier
+public annotation class RemoteCredentialStore
+
 @Qualifier
 public annotation class OpenListeningSessionStore
 

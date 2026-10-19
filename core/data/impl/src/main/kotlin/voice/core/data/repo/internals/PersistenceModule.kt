@@ -17,6 +17,7 @@ import voice.core.data.repo.internals.dao.LibraryOrganisationDao
 import voice.core.data.repo.internals.dao.ListeningEventDao
 import voice.core.data.repo.internals.dao.ListeningSessionDao
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
+import voice.core.data.repo.internals.dao.RemoteDao
 
 @ContributesTo(AppScope::class)
 public interface PersistenceModule {
@@ -47,6 +48,9 @@ public interface PersistenceModule {
 
   @Provides
   private fun chapterNameOverrideDao(appDb: AppDb): ChapterNameOverrideDao = appDb.chapterNameOverrideDao()
+
+  @Provides
+  private fun remoteDao(appDb: AppDb): RemoteDao = appDb.remoteDao()
 
   @Provides
   @SingleIn(AppScope::class)

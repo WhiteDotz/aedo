@@ -1,0 +1,78 @@
+package voice.core.remote
+
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import voice.core.data.remote.RemoteBook
+import voice.core.data.remote.RemoteFile
+import voice.core.data.remote.RemoteSource
+import voice.core.data.repo.RemoteBookRepo
+import voice.core.data.repo.RemoteSourceRepo
+import voice.core.remote.webdav.WebDavCredentials
+import voice.core.remote.webdav.WebDavException
+import java.io.IOException
+import java.time.Instant
+
+class RemoteLibraryRefresherTest {
+
+  private val source = RemoteSource(id = "src1", label = "hp", baseUrl = "http://h:5010/", username = "casa", addedAt = Instant.EPOCH)
+  private val sources = mockk<RemoteSourceRepo>()
+  private val books = mockk<RemoteBookRepo>(relaxUnitFun = true)
+  private val crawler = mockk<RemoteLibraryCrawler>()
+  private val credentials = mockk<RemoteCredentials>()
+  private val now = Instant.parse("2026-10-18T23:00:00Z")
+  private val refresher = RemoteLibraryRefresher(sources, books, crawler, credentials)
+
+  init {
+    coEvery { sources.get("src1") } returns source
+    coEvery { credentials.get("src1") } returns WebDavCredentials("casa", "pw")
+  }
+
+  @Test
+  fun `unauthorized keeps the known books untouched`() = runTest {
+    coEvery { crawler.crawl(source, any()) } throws WebDavException(401, "PROPFIND")
+
+    refresher.refresh("src1") shouldBe RefreshResult.Unauthorized
+
+    coVerify(exactly = 0) { books.replaceAll(any(), any()) }
+  }
+
+  @Test
+  fun `an io error is reported as unreachable and keeps the known books`() = runTest {
+    coEvery { crawler.crawl(source, any()) } throws IOException("connect timed out")
+
+    refresher.refresh("src1").shouldBeInstanceOf<RefreshResult.Unreachable>()
+
+    coVerify(exactly = 0) { books.replaceAll(any(), any()) }
+  }
+
+  @Test
+  fun `ok replaces the source's list with what was crawled`() = runTest {
+    val crawled = listOf(
+      RemoteBook(
+        sourceId = "src1",
+        relativePath = "El túnel [B0DNNQXDDM]",
+        displayName = "El túnel",
+        files = listOf(RemoteFile("El túnel [B0DNNQXDDM].m4b", 240_045_484, null)),
+        coverPath = null,
+        seenAt = now,
+      ),
+    )
+    coEvery { crawler.crawl(source, WebDavCredentials("casa", "pw")) } returns crawled
+
+    refresher.refresh("src1") shouldBe RefreshResult.Ok(books = 1)
+
+    coVerify(exactly = 1) { books.replaceAll("src1", crawled) }
+  }
+
+  @Test
+  fun `an unknown source id is unreachable`() = runTest {
+    coEvery { sources.get("nope") } returns null
+
+    refresher.refresh("nope").shouldBeInstanceOf<RefreshResult.Unreachable>()
+  }
+}

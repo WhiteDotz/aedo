@@ -33,6 +33,12 @@
             path="datastore/AuthorAudiobookFolders.tmp" />
         <exclude
             domain="file"
+            path="datastore/DownloadsAudiobookFolders" />
+        <exclude
+            domain="file"
+            path="datastore/DownloadsAudiobookFolders.tmp" />
+        <exclude
+            domain="file"
             path="datastore/librarySnapshot0" />
         <exclude
             domain="file"
@@ -96,6 +102,12 @@
         <exclude
             domain="file"
             path="datastore/AuthorAudiobookFolders.tmp" />
+        <exclude
+            domain="file"
+            path="datastore/DownloadsAudiobookFolders" />
+        <exclude
+            domain="file"
+            path="datastore/DownloadsAudiobookFolders.tmp" />
         <exclude
             domain="file"
             path="datastore/librarySnapshot0" />

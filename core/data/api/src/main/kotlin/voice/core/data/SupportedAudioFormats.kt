@@ -45,3 +45,8 @@ public fun CachedDocumentFile.audioFileCount(): Int {
     walk().count { it.isAudioFile() }
   }
 }
+
+/** Whether [name] (a file name or path) carries an extension the player handles. */
+public fun isSupportedAudioFileName(name: String): Boolean {
+  return name.substringAfterLast('.', missingDelimiterValue = "").lowercase() in supportedAudioFormats
+}

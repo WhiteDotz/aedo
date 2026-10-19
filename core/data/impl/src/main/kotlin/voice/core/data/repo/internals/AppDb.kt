@@ -15,6 +15,8 @@ import voice.core.data.LibraryShelf
 import voice.core.data.ListeningEvent
 import voice.core.data.ListeningSession
 import voice.core.data.RecentBookSearch
+import voice.core.data.remote.RemoteBook
+import voice.core.data.remote.RemoteSource
 import voice.core.data.repo.internals.dao.BookCharacterDao
 import voice.core.data.repo.internals.dao.BookContentDao
 import voice.core.data.repo.internals.dao.BookSearchFts
@@ -25,6 +27,7 @@ import voice.core.data.repo.internals.dao.LibraryOrganisationDao
 import voice.core.data.repo.internals.dao.ListeningEventDao
 import voice.core.data.repo.internals.dao.ListeningSessionDao
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
+import voice.core.data.repo.internals.dao.RemoteDao
 import voice.core.data.repo.internals.migrations.Migration56
 import voice.core.data.repo.internals.migrations.Migration68
 import voice.core.data.repo.internals.migrations.Migration69
@@ -43,6 +46,8 @@ import voice.core.data.repo.internals.migrations.Migration69
     LibraryShelf::class,
     LibrarySeries::class,
     LibraryPlacement::class,
+    RemoteSource::class,
+    RemoteBook::class,
   ],
   version = AppDb.VERSION,
   autoMigrations = [
@@ -65,6 +70,7 @@ import voice.core.data.repo.internals.migrations.Migration69
     AutoMigration(from = 68, to = 69, spec = Migration68::class),
     AutoMigration(from = 69, to = 70, spec = Migration69::class),
     AutoMigration(from = 70, to = 71),
+    AutoMigration(from = 71, to = 72),
   ],
 )
 @TypeConverters(Converters::class)
@@ -80,9 +86,10 @@ public abstract class AppDb : RoomDatabase() {
   public abstract fun recentBookSearchDao(): RecentBookSearchDao
   public abstract fun chapterNameOverrideDao(): ChapterNameOverrideDao
   public abstract fun libraryOrganisationDao(): LibraryOrganisationDao
+  public abstract fun remoteDao(): RemoteDao
 
   internal companion object {
-    const val VERSION = 71
+    const val VERSION = 72
     const val DATABASE_NAME = "autoBookDB"
   }
 }

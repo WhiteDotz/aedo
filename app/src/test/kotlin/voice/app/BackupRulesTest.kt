@@ -165,6 +165,7 @@ class BackupRulesTest {
       "datastore/SingleFolderAudiobookFolders",
       "datastore/SingleFileAudiobookFolders",
       "datastore/AuthorAudiobookFolders",
+      "datastore/DownloadsAudiobookFolders",
       "datastore/librarySnapshot0",
       "datastore/librarySnapshot1",
       "datastore/librarySnapshot2",

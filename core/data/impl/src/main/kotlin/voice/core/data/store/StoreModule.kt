@@ -8,6 +8,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
@@ -162,6 +163,17 @@ public interface StoreModule {
   @ReviewDialogShownStore
   private fun reviewDialogShown(factory: VoiceDataStoreFactory): DataStore<Boolean> {
     return factory.create(Boolean.serializer(), false, "reviewDialogShown")
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @RemoteCredentialStore
+  private fun remoteCredentials(factory: VoiceDataStoreFactory): DataStore<Map<String, String>> {
+    return factory.createNoBackup(
+      serializer = MapSerializer(String.serializer(), String.serializer()),
+      defaultValue = emptyMap(),
+      fileName = "remoteCredentials",
+    )
   }
 
   @Provides

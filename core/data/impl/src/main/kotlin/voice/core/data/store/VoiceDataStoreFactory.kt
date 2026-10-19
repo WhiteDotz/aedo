@@ -46,6 +46,26 @@ internal class VoiceDataStoreFactory(
     }
   }
 
+  /**
+   * A store under `noBackupFilesDir`: for secrets and device-specific state that must never travel in a
+   * backup. Nothing else about it differs from [create].
+   */
+  fun <T> createNoBackup(
+    serializer: KSerializer<T>,
+    defaultValue: T,
+    fileName: String,
+  ): DataStore<T> {
+    return DataStoreFactory.create(
+      serializer = KotlinxDataStoreSerializer(
+        defaultValue = defaultValue,
+        json = json,
+        serializer = serializer,
+      ),
+    ) {
+      File(context.applicationContext.noBackupFilesDir, "datastore/$fileName")
+    }
+  }
+
   fun int(
     fileName: String,
     defaultValue: Int,
