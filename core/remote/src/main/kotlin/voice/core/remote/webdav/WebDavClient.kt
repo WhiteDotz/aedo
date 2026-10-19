@@ -11,7 +11,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.coroutines.executeAsync
+import org.xml.sax.SAXException
 import java.io.IOException
+import javax.xml.parsers.ParserConfigurationException
 
 /**
  * The few WebDAV verbs the app needs: list a collection, read and write small files, create a collection, and
@@ -31,7 +33,15 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
       .build()
     okHttpClient.newCall(request).executeAsync().use { response ->
       response.requireSuccess("PROPFIND")
-      MultiStatusParser.parse(response.body.string(), url)
+      val body = response.body.string()
+      try {
+        MultiStatusParser.parse(body, url)
+      } catch (e: SAXException) {
+        // a captive portal, a proxy error page or a server that is not WebDAV: an IOException like any other failure
+        throw IOException("Not a WebDAV answer from $url: ${e.message}", e)
+      } catch (e: ParserConfigurationException) {
+        throw IOException("Can't parse the answer from $url: ${e.message}", e)
+      }
     }
   }
 

@@ -49,4 +49,16 @@ class ZipExtractorTest {
     File(into.parentFile, "evil.mp3").exists() shouldBe false
     File(into, "notas.txt").exists() shouldBe false
   }
+
+  @Test
+  fun `files with the same name in different folders keep their folder as a prefix`() {
+    val zip = zip(mapOf("disc1/01.mp3" to "one", "disc2/01.mp3" to "two", "disc2/02.mp3" to "three"))
+    val into = folder.newFolder("book")
+
+    val written = ZipExtractor.extractAudio(zip, into)
+
+    written.map { it.name }.sorted() shouldContainExactly listOf("02.mp3", "disc1 - 01.mp3", "disc2 - 01.mp3")
+    File(into, "disc1 - 01.mp3").readText() shouldBe "one"
+    File(into, "disc2 - 01.mp3").readText() shouldBe "two"
+  }
 }

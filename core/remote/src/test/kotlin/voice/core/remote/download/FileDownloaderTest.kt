@@ -3,8 +3,13 @@ package voice.core.remote.download
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
@@ -15,6 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import voice.core.remote.webdav.WebDavClient
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 class FileDownloaderTest {
 
@@ -94,5 +100,28 @@ class FileDownloaderTest {
     downloader.download(server.url("/a.m4b"), null, target, expectedSize = null)
 
     target.readText() shouldBe body
+  }
+
+  @Test
+  fun `cancelling stops the transfer and leaves only the part file`() = runTest {
+    val target = target()
+    val part = File(target.path + ".part")
+    val big = "x".repeat(4 * 1024 * 1024)
+    server.enqueue(
+      MockResponse.Builder()
+        .code(200)
+        .body(big)
+        .throttleBody(64 * 1024, 50, TimeUnit.MILLISECONDS)
+        .build(),
+    )
+
+    val job = launch(Dispatchers.IO) { downloader.download(server.url("/a.m4b"), null, target, expectedSize = big.length.toLong()) }
+    withContext(Dispatchers.IO) {
+      while (part.length() == 0L) Thread.sleep(10)
+    }
+    job.cancelAndJoin()
+
+    target.exists().shouldBeFalse()
+    part.length() shouldBeLessThan big.length.toLong()
   }
 }

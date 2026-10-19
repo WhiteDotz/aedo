@@ -4,9 +4,14 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import voice.core.data.BookId
+import voice.core.data.folders.DownloadsRoot
+import voice.core.data.remote.DownloadState
 import voice.core.data.remote.RemoteBook
 import voice.core.data.remote.RemoteFile
 import voice.core.data.remote.RemoteSource
@@ -14,8 +19,10 @@ import voice.core.data.repo.RemoteBookRepo
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.remote.webdav.WebDavCredentials
 import voice.core.remote.webdav.WebDavException
+import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.util.UUID
 
 class RemoteLibraryRefresherTest {
 
@@ -25,11 +32,14 @@ class RemoteLibraryRefresherTest {
   private val crawler = mockk<RemoteLibraryCrawler>()
   private val credentials = mockk<RemoteCredentials>()
   private val now = Instant.parse("2026-10-18T23:00:00Z")
-  private val refresher = RemoteLibraryRefresher(sources, books, crawler, credentials)
+  private val missingDir = File(System.getProperty("java.io.tmpdir"), "refresher-${UUID.randomUUID()}")
+  private val downloadsRoot = mockk<DownloadsRoot> { every { sourceDir(any()) } returns missingDir }
+  private val refresher = RemoteLibraryRefresher(sources, books, crawler, credentials, downloadsRoot)
 
   init {
     coEvery { sources.get("src1") } returns source
     coEvery { credentials.get("src1") } returns WebDavCredentials("casa", "pw")
+    every { books.flow(any()) } returns flowOf(emptyList())
   }
 
   @Test
@@ -74,5 +84,23 @@ class RemoteLibraryRefresherTest {
     coEvery { sources.get("nope") } returns null
 
     refresher.refresh("nope").shouldBeInstanceOf<RefreshResult.Unreachable>()
+  }
+
+  @Test
+  fun `a downloaded book whose files are gone is offered for download again`() = runTest {
+    val book = RemoteBook(
+      sourceId = "src1",
+      relativePath = "El túnel [B0DNNQXDDM]",
+      displayName = "El túnel",
+      files = listOf(RemoteFile("El túnel [B0DNNQXDDM].m4b", 1, null)),
+      coverPath = null,
+      seenAt = now,
+    )
+    coEvery { crawler.crawl(source, any()) } returns listOf(book)
+    every { books.flow("src1") } returns flowOf(listOf(book.copy(state = DownloadState.Downloaded, bookId = BookId("file:///gone"))))
+
+    refresher.refresh("src1")
+
+    coVerify { books.setState("src1", book.relativePath, DownloadState.NotDownloaded, null) }
   }
 }

@@ -2,6 +2,7 @@ package voice.core.remote.download
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import voice.core.remote.webdav.WebDavClient
@@ -40,6 +41,8 @@ public class FileDownloader(private val client: WebDavClient) {
           response.body.byteStream().use { input ->
             val buffer = ByteArray(BUFFER_SIZE)
             while (true) {
+              // a cancelled download must stop here, not after the whole file has arrived and been renamed into place
+              ensureActive()
               val read = input.read(buffer)
               if (read < 0) break
               out.write(buffer, 0, read)

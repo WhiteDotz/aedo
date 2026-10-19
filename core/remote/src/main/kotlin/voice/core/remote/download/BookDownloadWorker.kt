@@ -53,62 +53,19 @@ public class BookDownloadWorker(
   override suspend fun doWork(): Result {
     val sourceId = inputData.getString(KEY_SOURCE) ?: return Result.failure()
     val relativePath = inputData.getString(KEY_PATH) ?: return Result.failure()
-    val book = graph.remoteBookRepo.get(sourceId, relativePath) ?: return Result.failure()
-    val source = graph.remoteSourceRepo.get(sourceId) ?: return Result.failure()
-    val credentials = graph.remoteCredentials.get(sourceId)
-    val destination = graph.downloadsRoot.destination(book)
+    return BookDownload(graph).run(
+      workId = id,
+      sourceId = sourceId,
+      relativePath = relativePath,
+      attempt = runAttemptCount,
+      hooks = object : BookDownload.Hooks {
+        override suspend fun foreground(info: ForegroundInfo) = setForeground(info)
 
-    setForeground(graph.downloadNotifications.foregroundInfo(id, book.displayName, null))
-    graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Downloading, null)
-    return try {
-      downloadFiles(book, source.libraryUrl(), credentials, destination)
-      graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Downloaded, BookId(destination.toUri()))
-      graph.mediaScanTrigger.scan(restartIfScanning = true)
-      Result.success()
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: IOException) {
-      Logger.w(e, "Downloading $relativePath failed (attempt $runAttemptCount)")
-      if (runAttemptCount + 1 < MAX_ATTEMPTS) {
-        Result.retry()
-      } else {
-        graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Failed, null)
-        Result.failure()
-      }
-    }
-  }
-
-  private suspend fun downloadFiles(
-    book: RemoteBook,
-    libraryUrl: okhttp3.HttpUrl,
-    credentials: voice.core.remote.webdav.WebDavCredentials?,
-    destination: File,
-  ) {
-    val total = book.files.sumOf { it.sizeBytes }
-    var done = 0L
-    var lastShown = 0L
-    for (file in book.files) {
-      val url = libraryUrl.newBuilder()
-        .apply { if (!book.isSingleFile()) addPathSegment(book.relativePath) }
-        .addPathSegment(file.name)
-        .build()
-      val target = if (book.isSingleFile()) destination else File(destination, file.name)
-      graph.fileDownloader.download(url, credentials, target, expectedSize = file.sizeBytes.takeIf { it > 0 }) { bytes ->
-        val now = System.currentTimeMillis()
-        if (now - lastShown > PROGRESS_INTERVAL_MS) {
-          lastShown = now
-          setProgressAsync(
-            workDataOf(
-              KEY_SOURCE to book.sourceId,
-              KEY_PATH to book.relativePath,
-              KEY_BYTES to done + bytes,
-              KEY_TOTAL to total,
-            ),
-          )
+        override fun progress(data: Data) {
+          setProgressAsync(data)
         }
-      }
-      done += file.sizeBytes
-    }
+      },
+    )
   }
 
   public companion object {
@@ -116,8 +73,6 @@ public class BookDownloadWorker(
     public const val KEY_PATH: String = "relativePath"
     public const val KEY_BYTES: String = "bytes"
     public const val KEY_TOTAL: String = "total"
-    private const val MAX_ATTEMPTS = 3
-    private const val PROGRESS_INTERVAL_MS = 1_000L
 
     public fun inputData(
       sourceId: String,

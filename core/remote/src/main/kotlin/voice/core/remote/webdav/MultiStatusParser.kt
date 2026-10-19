@@ -29,7 +29,11 @@ internal object MultiStatusParser {
   private fun Element.toEntry(requestUrl: HttpUrl): DavEntry? {
     val href = children("href").firstOrNull()?.textContent?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val url = requestUrl.resolve(href) ?: return null
-    if (url.encodedPath.trimEnd('/') == requestUrl.encodedPath.trimEnd('/')) return null
+    // only children of the requested collection on the same server: a hostile href must not name a path elsewhere
+    if (url.scheme != requestUrl.scheme || url.host != requestUrl.host || url.port != requestUrl.port) return null
+    val base = requestUrl.encodedPath.trimEnd('/')
+    if (url.encodedPath.trimEnd('/') == base) return null
+    if (!url.encodedPath.startsWith("$base/")) return null
     val props = children("propstat").flatMap { it.children("prop") }
     val isCollection = props.any { prop ->
       prop.children("resourcetype").any { it.children("collection").isNotEmpty() }
@@ -41,8 +45,12 @@ internal object MultiStatusParser {
       }
     }
     val name = url.pathSegments.lastOrNull { it.isNotEmpty() } ?: return null
+    // the decoded name becomes a file name under the downloads root
+    if (!name.isSafeFileName()) return null
     return DavEntry(url = url, name = name, isCollection = isCollection, sizeBytes = size, modifiedAt = modified)
   }
+
+  private fun String.isSafeFileName(): Boolean = this != "." && this != ".." && none { it == '/' || it == '\\' || it == '\u0000' }
 
   private fun Element.children(localName: String): List<Element> {
     val nodes = childNodes

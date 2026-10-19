@@ -1,9 +1,13 @@
 package voice.core.remote
 
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.first
+import voice.core.data.folders.DownloadsRoot
+import voice.core.data.remote.DownloadState
 import voice.core.data.repo.RemoteBookRepo
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.logging.api.Logger
+import voice.core.remote.download.destination
 import voice.core.remote.webdav.WebDavException
 import java.io.IOException
 
@@ -22,6 +26,7 @@ public class RemoteLibraryRefresher(
   private val books: RemoteBookRepo,
   private val crawler: RemoteLibraryCrawler,
   private val credentials: RemoteCredentials,
+  private val downloadsRoot: DownloadsRoot,
 ) {
 
   @IgnorableReturnValue
@@ -30,6 +35,7 @@ public class RemoteLibraryRefresher(
     return try {
       val crawled = crawler.crawl(source, credentials.get(sourceId))
       books.replaceAll(sourceId, crawled)
+      forgetMissingDownloads(sourceId)
       RefreshResult.Ok(books = crawled.size)
     } catch (e: WebDavException) {
       Logger.w(e, "Refreshing $sourceId failed")
@@ -38,5 +44,12 @@ public class RemoteLibraryRefresher(
       Logger.w(e, "Refreshing $sourceId failed")
       RefreshResult.Unreachable(e.message ?: e.javaClass.simpleName)
     }
+  }
+
+  /** A download whose files went away (deleted over USB, restored from a backup without them) is offered again. */
+  private suspend fun forgetMissingDownloads(sourceId: String) {
+    books.flow(sourceId).first()
+      .filter { it.state == DownloadState.Downloaded && !downloadsRoot.destination(it).exists() }
+      .forEach { books.setState(sourceId, it.relativePath, DownloadState.NotDownloaded, null) }
   }
 }

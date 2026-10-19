@@ -13,6 +13,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 class WebDavClientTest {
 
@@ -104,5 +105,24 @@ class WebDavClientTest {
 
     client.getText(server.url("/sync/ana/sync-x.json"), credentials).shouldBeNull()
     client.getText(server.url("/sync/ana/sync-x.json"), credentials) shouldBe """{"books":{}}"""
+  }
+
+  @Test
+  fun `probe reports a server that answers html instead of xml as unreachable`() = runTest {
+    server.enqueue(MockResponse.Builder().code(200).body(CAPTIVE_PORTAL).build())
+
+    client.probe(server.url("/audiolibros/"), credentials).shouldBeInstanceOf<ProbeResult.Unreachable>()
+  }
+
+  @Test
+  fun `list throws an IOException, not a parser error, on a body that is not xml`() = runTest {
+    server.enqueue(MockResponse.Builder().code(207).body(CAPTIVE_PORTAL).build())
+
+    shouldThrow<IOException> { client.list(server.url("/audiolibros/"), credentials) }
+  }
+
+  private companion object {
+    const val CAPTIVE_PORTAL =
+      """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sign in</title></head><body><p>Sign in to the network</body></html>"""
   }
 }
