@@ -24,6 +24,21 @@ internal fun List<Book>.keyedIn(folder: Uri): List<KeyedBook> {
   }
 }
 
+/**
+ * The books that live under one of the download [roots] (`file://` uris), keyed for the remote scope.
+ */
+internal fun List<Book>.keyedUnder(roots: List<Uri>): List<KeyedBook> {
+  val rootPaths = roots.filter { it.scheme == "file" }.mapNotNull { it.path?.trimEnd('/') }
+  if (rootPaths.isEmpty()) return emptyList()
+  return mapNotNull { book ->
+    val uri = book.id.toUri()
+    if (uri.scheme != "file") return@mapNotNull null
+    val path = uri.path ?: return@mapNotNull null
+    if (rootPaths.none { path == it || path.startsWith("$it/") }) return@mapNotNull null
+    book.chapters.syncKey()?.let { KeyedBook(it, book) }
+  }
+}
+
 // a single file added on its own has a document uri, not a tree uri
 private fun Uri.tree(): Pair<String?, String>? = if (DocumentsContract.isTreeUri(this)) {
   authority to DocumentsContract.getTreeDocumentId(this)

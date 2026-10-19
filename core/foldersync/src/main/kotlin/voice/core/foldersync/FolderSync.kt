@@ -1,7 +1,6 @@
 package voice.core.foldersync
 
 import android.content.Context
-import android.net.Uri
 import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -9,9 +8,13 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,11 +24,13 @@ import voice.core.data.BookId
 import voice.core.data.Bookmark
 import voice.core.data.ListeningEventType
 import voice.core.data.folders.AudiobookFolders
-import voice.core.data.folders.DocumentFileWithUri
 import voice.core.data.folders.FolderType
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
+import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.store.CurrentBookStore
+import voice.core.data.store.DeviceLabelStore
+import voice.core.data.store.ProfileStore
 import voice.core.logging.api.Logger
 import voice.core.playback.PlayerController
 import voice.core.playback.playstate.PlayStateManager
@@ -46,18 +51,28 @@ import kotlin.time.Duration.Companion.seconds
 @Inject
 public class FolderSync internal constructor(
   private val context: Context,
-  private val syncFiles: SyncFiles,
+  private val syncStore: SyncStore,
   private val audiobookFolders: AudiobookFolders,
   private val bookRepository: BookRepository,
   private val bookmarkRepo: BookmarkRepo,
   private val playerController: PlayerController,
   private val playStateManager: PlayStateManager,
   private val mediaScanTrigger: MediaScanTrigger,
+  private val remoteSources: RemoteSourceRepo,
   @CurrentBookStore
   private val currentBookStore: DataStore<BookId?>,
+  @ProfileStore
+  private val profileStore: DataStore<String?>,
+  @DeviceLabelStore
+  private val deviceLabelStore: DataStore<String>,
   private val clock: Clock,
   dispatcherProvider: DispatcherProvider,
 ) {
+
+  private val _status = MutableStateFlow<Map<SyncScope, SyncStatus>>(emptyMap())
+
+  /** Per scope: last success, last error, and whether a write is still owed. */
+  public val status: StateFlow<Map<SyncScope, SyncStatus>> = _status.asStateFlow()
 
   private val scope = CoroutineScope(SupervisorJob() + dispatcherProvider.io)
 
@@ -73,7 +88,7 @@ public class FolderSync internal constructor(
     scope.launch { syncChanges() }
   }
 
-  internal fun requestSync() {
+  public fun requestSync() {
     scope.launch { sync() }
   }
 
@@ -81,19 +96,39 @@ public class FolderSync internal constructor(
   private suspend fun syncChanges() {
     // while playing, the position changes every few hundred ms, so this syncs once playback stops
     combine(
-      audiobookFolders.all(),
-      bookRepository.flow(),
-      bookmarkRepo.flow(),
-      // so a book becomes the current one once the scan is done
-      mediaScanTrigger.scannerActive,
-    ) { _, _, _, _ -> }
+      listOf(
+        audiobookFolders.all(),
+        bookRepository.flow(),
+        bookmarkRepo.flow(),
+        // so a book becomes the current one once the scan is done
+        mediaScanTrigger.scannerActive,
+        remoteSources.flow(),
+        profileStore.data,
+      ),
+    ) { }
       .debounce(3.seconds)
       .collect { sync() }
   }
 
   internal suspend fun sync() {
     lock.withLock {
-      audiobookFolders.all().first().uris().forEach { syncFolder(it) }
+      val folders = audiobookFolders.all().first()
+      val deviceLabel = deviceLabelStore.data.first()
+      folders
+        .filterKeys { it != FolderType.Downloads }
+        .values
+        .flatten()
+        .map { it.uri }
+        .filter { it.scheme != "file" }
+        // SAF folders keep the exact upstream Voice format (no label), so a folder shared with Voice stays compatible
+        .forEach { folder -> syncScope(SyncScope.Folder(folder), label = null) { books -> books.keyedIn(folder) } }
+      val profile = profileStore.data.first()
+      if (profile != null) {
+        val roots = folders[FolderType.Downloads].orEmpty().map { it.uri }
+        remoteSources.all().forEach { source ->
+          syncScope(SyncScope.Remote(source.id, profile), "$profile · $deviceLabel") { books -> books.keyedUnder(roots) }
+        }
+      }
       // mid-scan, the book played last may not be in the library yet
       if (!mediaScanTrigger.scannerActive.first()) continueBookPlayedLast()
     }
@@ -109,14 +144,18 @@ public class FolderSync internal constructor(
     currentBookStore.updateData { it ?: book.id }
   }
 
-  private suspend fun syncFolder(folder: Uri) {
+  private suspend fun syncScope(
+    syncScope: SyncScope,
+    label: String?,
+    keyed: (List<Book>) -> List<KeyedBook>,
+  ) {
     // without a file of its own, the files of the other devices would undo the renames and deletions made here
-    if (!syncFiles.canWrite(folder)) return
-    val books = bookRepository.all().keyedIn(folder)
+    if (!syncStore.canWrite(syncScope)) return
+    val books = keyed(bookRepository.all())
     if (books.isEmpty()) return
     val bookmarks = bookmarkRepo.flow().first().groupBy { it.chapterId }
-    // writing without its own file would lose the times in it, so the folder waits for the next sync
-    val files = inFolder { syncFiles.read(folder) } ?: return
+    // writing without its own file would lose the times in it, so the scope waits for the next sync
+    val files = inScope(syncScope) { syncStore.read(syncScope) } ?: return
     val ownFile = files[ownFileName]
     val own = ownFile?.books.orEmpty()
     val others = (files - ownFileName).values
@@ -125,15 +164,37 @@ public class FolderSync internal constructor(
       .mapValues { (key, copies) ->
         val mine = copies.toSyncedBook(bookmarks, own[key], ownFileExists = ownFile != null, now = now)
         val newest = others.mapNotNull { it.books[key] }.fold(mine, SyncedBook::with)
-        // before writing, so if Voice stops in between, the next sync sends back what it took, not what it replaced
+        // before writing, so if the app stops in between, the next sync sends back what it took, not what it replaced
         takeOver(copies, mine, newest)
         newest.withoutFilesName(copies)
       }
     // books that are missing for now, like on an SD card that's out, keep their entry
-    val file = SyncFile((own + synced).filterValues { it != SyncedBook() })
-    // a folder without a book that was played, renamed or bookmarked gets no .voice folder
+    val file = SyncFile(books = (own + synced).filterValues { it != SyncedBook() }, label = label)
+    // a scope without a book that was played, renamed or bookmarked gets no file
     if (file != (ownFile ?: SyncFile(emptyMap()))) {
-      val _ = inFolder { syncFiles.write(folder, ownFileName, file) }
+      val written = inScope(syncScope) {
+        syncStore.write(syncScope, ownFileName, file)
+        true
+      }
+      if (written != true) return
+    }
+    mark(syncScope, error = null)
+  }
+
+  private fun mark(
+    syncScope: SyncScope,
+    error: String?,
+  ) {
+    _status.update { statuses ->
+      val previous = statuses[syncScope]
+      statuses + (
+        syncScope to SyncStatus(
+          scope = syncScope,
+          lastSuccessAt = if (error == null) clock.instant() else previous?.lastSuccessAt,
+          lastError = error,
+          pending = error != null,
+        )
+        )
     }
   }
 
@@ -209,18 +270,24 @@ public class FolderSync internal constructor(
     }
   }
 
-  private inline fun <T> inFolder(action: () -> T): T? = try {
+  private suspend inline fun <T> inScope(
+    syncScope: SyncScope,
+    action: () -> T,
+  ): T? = try {
     action()
   } catch (e: IOException) {
-    Logger.w(e, "Could not sync through a folder")
+    Logger.w(e, "Could not sync $syncScope")
+    mark(syncScope, e.message ?: e.javaClass.simpleName)
     null
   } catch (e: SecurityException) {
     // the listener took away the access to the folder
-    Logger.w(e, "Could not sync through a folder")
+    Logger.w(e, "Could not sync $syncScope")
+    mark(syncScope, e.message ?: e.javaClass.simpleName)
     null
   } catch (e: IllegalArgumentException) {
     // how the storage provider reports a file or storage that went away since the last query
-    Logger.w(e, "Could not sync through a folder")
+    Logger.w(e, "Could not sync $syncScope")
+    mark(syncScope, e.message ?: e.javaClass.simpleName)
     null
   }
 
@@ -231,5 +298,3 @@ public class FolderSync internal constructor(
       ?: UUID.randomUUID().toString().also { file.writeText(it) }
   }
 }
-
-private fun Map<FolderType, List<DocumentFileWithUri>>.uris(): List<Uri> = values.flatten().map { it.uri }

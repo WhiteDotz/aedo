@@ -3,6 +3,7 @@ package voice.core.data.store
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
@@ -163,6 +164,28 @@ public interface StoreModule {
   @ReviewDialogShownStore
   private fun reviewDialogShown(factory: VoiceDataStoreFactory): DataStore<Boolean> {
     return factory.create(Boolean.serializer(), false, "reviewDialogShown")
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @ProfileStore
+  private fun profile(factory: VoiceDataStoreFactory): DataStore<String?> {
+    return factory.create(
+      serializer = String.serializer().nullable,
+      defaultValue = null,
+      fileName = "profile",
+    )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @DeviceLabelStore
+  private fun deviceLabel(factory: VoiceDataStoreFactory): DataStore<String> {
+    return factory.createNoBackup(
+      serializer = String.serializer(),
+      defaultValue = Build.MODEL ?: "Android",
+      fileName = "deviceLabel",
+    )
   }
 
   @Provides

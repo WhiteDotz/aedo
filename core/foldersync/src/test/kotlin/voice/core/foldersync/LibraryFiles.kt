@@ -2,12 +2,14 @@ package voice.core.foldersync
 
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
 import voice.core.data.Book
 import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.Bookmark
 import voice.core.data.Chapter
 import voice.core.data.ChapterId
+import voice.core.data.remote.RemoteSource
 import java.time.Instant
 import java.util.UUID
 
@@ -98,3 +100,53 @@ internal fun Bookmark.synced(
   addedAt = addedAt.toEpochMilli(),
   changedAt = changedAt,
 )
+
+fun downloadsRoot(): Uri = "file:///x/library".toUri()
+
+/** A book under the downloads root, the way the scanner keys it: `file://` uris, names and sizes from the server. */
+fun downloadedBook(
+  path: String = "src1/Book",
+  fileSizes: List<Long> = listOf(10, 20),
+  currentFile: Int = 0,
+  position: Long = 0,
+  lastPlayedAt: Long = 0,
+  playbackSpeed: Float = 1F,
+): Book {
+  val bookUri = "file:///x/library/$path".toUri()
+  val chapters = fileSizes.mapIndexed { index, size ->
+    Chapter(
+      id = ChapterId("file:///x/library/$path/0$index.mp3".toUri()),
+      name = null,
+      duration = 60_000,
+      fileLastModified = Instant.EPOCH,
+      fileSize = size,
+      markData = emptyList(),
+    )
+  }
+  return Book(
+    content = BookContent(
+      id = BookId(bookUri.toString()),
+      playbackSpeed = playbackSpeed,
+      skipSilence = false,
+      isActive = true,
+      lastPlayedAt = Instant.ofEpochMilli(lastPlayedAt),
+      addedAt = Instant.EPOCH,
+      chapters = chapters.map { it.id },
+      currentChapter = chapters[currentFile].id,
+      positionInChapter = position,
+      gain = 0F,
+      author = null,
+      name = path.substringAfterLast('/'),
+      nameOverridden = false,
+      cover = null,
+      genre = null,
+      narrator = null,
+      series = null,
+      part = null,
+    ),
+    chapters = chapters,
+  )
+}
+
+fun source(id: String): RemoteSource =
+  RemoteSource(id = id, label = id, baseUrl = "http://h:5010/", username = "casa", addedAt = Instant.EPOCH)

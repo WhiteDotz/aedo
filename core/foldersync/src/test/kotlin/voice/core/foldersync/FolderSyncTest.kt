@@ -23,7 +23,9 @@ import voice.core.data.ListeningEventType
 import voice.core.data.folders.AudiobookFolders
 import voice.core.data.folders.DocumentFileWithUri
 import voice.core.data.folders.FolderType
+import voice.core.data.remote.RemoteSource
 import voice.core.data.repo.BookmarkRepo
+import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.syncKey
 import voice.core.playback.PlayerController
 import voice.core.playback.playstate.PlayStateManager
@@ -49,10 +51,10 @@ class FolderSyncTest {
     every { scannerActive } returns this@FolderSyncTest.scannerActive
   }
   private val written = mutableListOf<SyncFile>()
-  private val syncFiles = mockk<SyncFiles> {
-    every { canWrite(any()) } returns true
-    every { read(any()) } returns emptyMap()
-    every { write(folder(), any(), capture(written)) } returns Unit
+  private val syncStore = mockk<SyncStore> {
+    coEvery { canWrite(any()) } returns true
+    coEvery { read(any()) } returns emptyMap()
+    coEvery { write(SyncScope.Folder(folder()), any(), capture(written)) } returns Unit
   }
   private val audiobookFolders = mockk<AudiobookFolders> {
     every { all() } returns flowOf(
@@ -148,7 +150,7 @@ class FolderSyncTest {
   fun `without a current book, the book played last on another device becomes the current one`() = scope.runTest {
     val older = book(path = "Older", fileSizes = listOf(10, 20))
     val newer = book(path = "Newer", fileSizes = listOf(30, 40))
-    every { syncFiles.read(folder()) } returns mapOf(
+    coEvery { syncStore.read(SyncScope.Folder(folder())) } returns mapOf(
       "sync-other.json" to SyncFile(
         mapOf(
           older.key() to SyncedBook(place = place(playedAt = 1000)),
@@ -250,7 +252,7 @@ class FolderSyncTest {
     val book = book(customName = "Mine")
     val repo = MemoryBookRepository(book)
     val folderSync = folderSync(repo)
-    every { syncFiles.read(folder()) } returns mapOf(
+    coEvery { syncStore.read(SyncScope.Folder(folder())) } returns mapOf(
       folderSync.ownFileName to SyncFile(mapOf(book.key() to SyncedBook(name = SyncedText("Earlier", changedAt = 1000)))),
       "sync-other.json" to SyncFile(mapOf(book.key() to SyncedBook(name = SyncedText("Other", changedAt = 2000)))),
     )
@@ -275,7 +277,7 @@ class FolderSyncTest {
   @Test
   fun `a folder that can't be read is left alone`() = scope.runTest {
     val book = book(lastPlayedAt = 2000)
-    every { syncFiles.read(folder()) } throws IOException()
+    coEvery { syncStore.read(SyncScope.Folder(folder())) } throws IOException()
 
     folderSync(MemoryBookRepository(book)).sync()
 
@@ -287,7 +289,7 @@ class FolderSyncTest {
     val book = book(lastPlayedAt = 1000)
     val repo = MemoryBookRepository(book)
     otherDevice(book, SyncedBook(place = place(position = 3000, playedAt = 2000)))
-    every { syncFiles.canWrite(folder()) } returns false
+    coEvery { syncStore.canWrite(SyncScope.Folder(folder())) } returns false
 
     folderSync(repo).sync()
 
@@ -341,19 +343,69 @@ class FolderSyncTest {
     )
   }
 
+  private fun downloadsOnly() {
+    every { audiobookFolders.all() } returns flowOf(
+      mapOf(FolderType.Downloads to listOf(DocumentFileWithUri(documentFile = mockk(), uri = downloadsRoot()))),
+    )
+  }
+
+  @Test
+  fun `downloaded books are written to the remote scope of the chosen profile`() = scope.runTest {
+    downloadsOnly()
+    val book = downloadedBook(currentFile = 1, position = 3000, lastPlayedAt = 2000)
+    val remoteWritten = mutableListOf<SyncFile>()
+    coEvery { syncStore.write(SyncScope.Remote("src1", "ana"), any(), capture(remoteWritten)) } returns Unit
+
+    folderSync(MemoryBookRepository(book), profile = "ana", sources = listOf(source("src1"))).sync()
+
+    assertEquals(
+      listOf(SyncFile(books = mapOf(book.key() to SyncedBook(place = place())), label = "ana · Pixel")),
+      remoteWritten,
+    )
+    assertEquals(emptyList(), written)
+  }
+
+  @Test
+  fun `without a profile no remote scope is synced`() = scope.runTest {
+    downloadsOnly()
+    val book = downloadedBook(currentFile = 1, position = 3000, lastPlayedAt = 2000)
+
+    folderSync(MemoryBookRepository(book), profile = null, sources = listOf(source("src1"))).sync()
+
+    coVerify(exactly = 0) { syncStore.write(ofType<SyncScope.Remote>(), any(), any()) }
+  }
+
+  @Test
+  fun `a failed remote write marks the scope pending and retries on the next sync`() = scope.runTest {
+    downloadsOnly()
+    val book = downloadedBook(currentFile = 1, position = 3000, lastPlayedAt = 2000)
+    val remote = SyncScope.Remote("src1", "ana")
+    coEvery { syncStore.write(remote, any(), any()) } throws IOException("down") andThen Unit
+    val folderSync = folderSync(MemoryBookRepository(book), profile = "ana", sources = listOf(source("src1")))
+
+    folderSync.sync()
+    assertEquals(true, folderSync.status.value[remote]?.pending)
+    assertEquals("down", folderSync.status.value[remote]?.lastError)
+
+    folderSync.sync()
+    assertEquals(false, folderSync.status.value[remote]?.pending)
+    assertEquals(Instant.ofEpochMilli(NOW), folderSync.status.value[remote]?.lastSuccessAt)
+    coVerify(exactly = 2) { syncStore.write(remote, any(), any()) }
+  }
+
   private fun otherDevice(
     book: Book,
     synced: SyncedBook,
   ) {
-    every { syncFiles.read(folder()) } returns mapOf("sync-other.json" to SyncFile(mapOf(book.key() to synced)))
+    coEvery { syncStore.read(SyncScope.Folder(folder())) } returns mapOf("sync-other.json" to SyncFile(mapOf(book.key() to synced)))
   }
 
-  private fun ownFile(
+  private suspend fun ownFile(
     folderSync: FolderSync,
     file: SyncFile,
   ) {
-    val files = syncFiles.read(folder())
-    every { syncFiles.read(folder()) } returns files + (folderSync.ownFileName to file)
+    val files = syncStore.read(SyncScope.Folder(folder()))!!
+    coEvery { syncStore.read(SyncScope.Folder(folder())) } returns files + (folderSync.ownFileName to file)
   }
 
   private fun Book.key(): String = chapters.syncKey()!!
@@ -361,18 +413,27 @@ class FolderSyncTest {
   private fun TestScope.folderSync(
     repo: MemoryBookRepository,
     bookmarkRepo: BookmarkRepo = MemoryBookmarkRepo(),
+    profile: String? = null,
+    sources: List<RemoteSource> = emptyList(),
   ): FolderSync {
     val dispatcher = StandardTestDispatcher(testScheduler)
+    val remoteSources = mockk<RemoteSourceRepo> {
+      coEvery { all() } returns sources
+      every { flow() } returns flowOf(sources)
+    }
     return FolderSync(
       context = ApplicationProvider.getApplicationContext(),
-      syncFiles = syncFiles,
+      syncStore = syncStore,
       audiobookFolders = audiobookFolders,
       bookRepository = repo,
       bookmarkRepo = bookmarkRepo,
       playerController = playerController,
       playStateManager = playStateManager,
       mediaScanTrigger = mediaScanTrigger,
+      remoteSources = remoteSources,
       currentBookStore = currentBookStore,
+      profileStore = MemoryDataStore(profile),
+      deviceLabelStore = MemoryDataStore("Pixel"),
       clock = Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC),
       dispatcherProvider = DispatcherProvider(main = dispatcher, io = dispatcher, mainImmediate = dispatcher),
     )

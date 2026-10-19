@@ -13,7 +13,7 @@ import java.util.UUID
  * @param label how the device introduces itself ("ana · Pixel 7"), for the "taken over from" notice
  */
 @Serializable
-internal data class SyncFile(
+data class SyncFile(
   val books: Map<String, SyncedBook>,
   val label: String? = null,
 )
@@ -24,7 +24,7 @@ internal data class SyncFile(
  * @param deletedBookmarks when each bookmark was deleted, by its id, so another device doesn't bring it back
  */
 @Serializable
-internal data class SyncedBook(
+data class SyncedBook(
   val place: SyncedPlace? = null,
   val name: SyncedText? = null,
   val bookmarks: Map<
@@ -45,7 +45,7 @@ internal data class SyncedBook(
  * @param playedAt when the book was last played, in ms since the epoch
  */
 @Serializable
-internal data class SyncedPlace(
+data class SyncedPlace(
   val file: Int,
   val position: Long,
   val speed: Float,
@@ -57,7 +57,7 @@ internal data class SyncedPlace(
  * @param changedAt when the listener changed it, in ms since the epoch
  */
 @Serializable
-internal data class SyncedText(
+data class SyncedText(
   val value: String?,
   val changedAt: Long,
 )
@@ -70,7 +70,7 @@ internal data class SyncedText(
  * @param changedAt when the listener added or last changed it, in ms since the epoch
  */
 @Serializable
-internal data class SyncedBookmark(
+data class SyncedBookmark(
   val file: Int,
   val time: Long,
   val title: String? = null,
@@ -87,10 +87,10 @@ private val json = Json {
   coerceInputValues = true
 }
 
-internal fun SyncFile.encode(): String = json.encodeToString(this)
+fun SyncFile.encode(): String = json.encodeToString(this)
 
 // a sync tool can leave a file half-written
-internal fun parseSyncFile(text: String): SyncFile? = try {
+fun parseSyncFile(text: String): SyncFile? = try {
   json.decodeFromString<SyncFile>(text)
 } catch (_: IllegalArgumentException) {
   null

@@ -9,7 +9,7 @@ import kotlinx.serialization.encoding.Encoder
 import java.util.UUID
 
 /** The canonical 36-character form, the same text Voice upstream writes for its `kotlin.uuid.Uuid` keys. */
-internal object UuidAsString : KSerializer<UUID> {
+object UuidAsString : KSerializer<UUID> {
   override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("UUID", PrimitiveKind.STRING)
 
   override fun serialize(

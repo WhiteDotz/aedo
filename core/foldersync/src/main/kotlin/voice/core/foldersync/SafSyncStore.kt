@@ -12,7 +12,7 @@ import java.io.IOException
  * so the scanner skips it.
  */
 @Inject
-internal class SyncFiles(private val context: Context) {
+class SafSyncStore(private val context: Context) {
 
   /**
    * Every device's file, by its name.

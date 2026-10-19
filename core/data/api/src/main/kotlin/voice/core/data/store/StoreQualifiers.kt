@@ -70,6 +70,14 @@ public annotation class RemoteCredentialStore
 @Qualifier
 public annotation class DownloadsOnlyUnmeteredStore
 
+/** The listener's profile name on this phone (the sidecar namespace); null until chosen. Backed up. */
+@Qualifier
+public annotation class ProfileStore
+
+/** How this device introduces itself in sidecars ("Pixel 7"); device-specific, never backed up. */
+@Qualifier
+public annotation class DeviceLabelStore
+
 @Qualifier
 public annotation class OpenListeningSessionStore
 
