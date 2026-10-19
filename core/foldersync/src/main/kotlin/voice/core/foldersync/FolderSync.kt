@@ -76,6 +76,11 @@ public class FolderSync internal constructor(
   /** Per scope: last success, last error, and whether a write is still owed. */
   public val status: StateFlow<Map<SyncScope, SyncStatus>> = _status.asStateFlow()
 
+  private val _pending = MutableStateFlow<PendingTakeOver?>(null)
+
+  /** A place from another device waiting for the listener to come back to the current book. */
+  public val pending: StateFlow<PendingTakeOver?> = _pending.asStateFlow()
+
   private val scope = CoroutineScope(SupervisorJob() + dispatcherProvider.io)
 
   // two syncs at once could both move the same book and add the jump to its history twice
@@ -167,8 +172,9 @@ public class FolderSync internal constructor(
       .mapValues { (key, copies) ->
         val mine = copies.toSyncedBook(bookmarks, sessions, deviceId(), own[key], ownFileExists = ownFile != null, now = now)
         val newest = others.mapNotNull { it.books[key] }.fold(mine, SyncedBook::with)
+        val winner = others.firstOrNull { newest.place != null && it.books[key]?.place == newest.place }?.label
         // before writing, so if the app stops in between, the next sync sends back what it took, not what it replaced
-        takeOver(copies, mine, newest)
+        takeOver(copies, mine, newest, winner)
         newest.withoutFilesName(copies)
       }
     // books that are missing for now, like on an SD card that's out, keep their entry
@@ -205,10 +211,11 @@ public class FolderSync internal constructor(
     copies: List<Book>,
     mine: SyncedBook,
     newest: SyncedBook,
+    deviceLabel: String?,
   ) {
     val place = newest.place
     if (place != null && place != mine.place) {
-      copies.forEach { takeOver(it.id, place) }
+      copies.forEach { takeOver(it.id, place, deviceLabel) }
     }
     val name = newest.name
     if (name != null && name != mine.name) {
@@ -244,17 +251,60 @@ public class FolderSync internal constructor(
   internal suspend fun takeOver(
     bookId: BookId,
     remote: SyncedPlace,
+    deviceLabel: String? = null,
   ) {
     val book = bookRepository.get(bookId) ?: return
-    val position = book.positionFrom(remote, now = clock.millis()) ?: return
     val isCurrent = currentBookStore.data.first() == bookId
+    val position = book.positionFrom(remote, now = clock.millis())
+    if (position == null) {
+      // played here since: a place parked earlier for this book is stale
+      if (isCurrent) _pending.update { if (it?.bookId == bookId) null else it }
+      return
+    }
     if (isCurrent && playStateManager.playState == PlayStateManager.PlayState.Playing) {
       // what plays here is newer than anything another device wrote
       return
     }
-    Logger.d("Taking over a position from another device (current=$isCurrent)")
     // the player fails on a speed of 0 or less, and would again every time it loads the book
     val speed = remote.speed.takeIf { it > 0 } ?: book.content.playbackSpeed
+    if (isCurrent) {
+      // the listener may be looking at it paused; it moves when they open it or press play, with a notice
+      Logger.d("Parking a position from another device for the current book")
+      _pending.value = PendingTakeOver(
+        bookId = bookId,
+        from = TakenOverPosition(book.content.currentChapter, book.content.positionInChapter, book.content.lastPlayedAt),
+        fromSpeed = book.content.playbackSpeed,
+        to = position,
+        speed = speed,
+        deviceLabel = deviceLabel,
+      )
+      return
+    }
+    Logger.d("Taking over a position from another device")
+    apply(bookId, position, speed)
+  }
+
+  /** Applies the parked place of [bookId], if any, and returns it so the UI can say so and offer undo. */
+  public suspend fun applyPending(bookId: BookId): PendingTakeOver? {
+    val taken = _pending.value?.takeIf { it.bookId == bookId } ?: return null
+    apply(bookId, taken.to, taken.speed)
+    _pending.update { if (it == taken) null else it }
+    return taken
+  }
+
+  /** Back to where this device was, as of now: the other devices will follow. */
+  public suspend fun undo(taken: PendingTakeOver) {
+    apply(taken.bookId, taken.from.copy(playedAt = clock.instant()), taken.fromSpeed)
+    _pending.update { if (it?.bookId == taken.bookId) null else it }
+  }
+
+  private suspend fun apply(
+    bookId: BookId,
+    position: TakenOverPosition,
+    speed: Float,
+  ) {
+    // only the current book can be loaded in the player
+    val isCurrent = currentBookStore.data.first() == bookId
     if (isCurrent && playerController.livePlaybackState(bookId) != null) {
       playerController.setPosition(
         time = position.positionInChapter,

@@ -91,13 +91,42 @@ class FolderSyncTest {
   }
 
   @Test
-  fun `the loaded book jumps to the new place and speed`() = scope.runTest {
-    val book = book(lastPlayedAt = 1000)
+  fun `a newer place for the paused current book is parked, not applied`() = scope.runTest {
+    val book = book(currentFile = 0, position = 5000, lastPlayedAt = 1000)
+    val repo = MemoryBookRepository(book)
+    currentBookStore.updateData { book.id }
+
+    val folderSync = folderSync(repo)
+    folderSync.takeOver(book.id, place(file = 1, position = 3000, speed = 1.5F, playedAt = 2000), deviceLabel = "luis · Pixel")
+
+    assertEquals(book, repo.get(book.id))
+    verify(exactly = 0) { playerController.setPosition(any(), any(), any()) }
+    val pending = folderSync.pending.value!!
+    assertEquals(book.id, pending.bookId)
+    assertEquals(3000, pending.to.positionInChapter)
+    assertEquals(book.chapters[1].id, pending.to.chapterId)
+    assertEquals(5000, pending.from.positionInChapter)
+    assertEquals("luis · Pixel", pending.deviceLabel)
+  }
+
+  @Test
+  fun `applyPending moves the loaded book to the new place and speed and clears it`() = scope.runTest {
+    val book = book(currentFile = 0, position = 5000, lastPlayedAt = 1000)
+    val repo = MemoryBookRepository(book)
     currentBookStore.updateData { book.id }
     coEvery { playerController.livePlaybackState(book.id) } returns mockk()
+    val folderSync = folderSync(repo)
+    folderSync.takeOver(book.id, place(file = 1, position = 3000, speed = 1.5F, playedAt = 2000))
 
-    folderSync(MemoryBookRepository(book)).takeOver(book.id, place(file = 1, position = 3000, speed = 1.5F))
+    val applied = folderSync.applyPending(book.id)
 
+    assertEquals(3000, applied!!.to.positionInChapter)
+    assertNull(folderSync.pending.value)
+    val content = repo.get(book.id)!!.content
+    assertEquals(book.chapters[1].id, content.currentChapter)
+    assertEquals(3000, content.positionInChapter)
+    assertEquals(1.5F, content.playbackSpeed)
+    assertEquals(Instant.ofEpochMilli(2000), content.lastPlayedAt)
     verify {
       playerController.setPosition(
         time = 3000,
@@ -106,6 +135,37 @@ class FolderSyncTest {
       )
       playerController.setSpeed(1.5F)
     }
+  }
+
+  @Test
+  fun `undo restores the previous place with a fresh lastPlayedAt`() = scope.runTest {
+    val book = book(currentFile = 0, position = 5000, lastPlayedAt = 1000, playbackSpeed = 1.25F)
+    val repo = MemoryBookRepository(book)
+    currentBookStore.updateData { book.id }
+    coEvery { playerController.livePlaybackState(book.id) } returns mockk()
+    val folderSync = folderSync(repo)
+    folderSync.takeOver(book.id, place(file = 1, position = 3000, speed = 1.5F, playedAt = 2000))
+    val applied = folderSync.applyPending(book.id)!!
+
+    folderSync.undo(applied)
+
+    val content = repo.get(book.id)!!.content
+    assertEquals(book.chapters[0].id, content.currentChapter)
+    assertEquals(5000, content.positionInChapter)
+    assertEquals(1.25F, content.playbackSpeed)
+    assertEquals(Instant.ofEpochMilli(NOW), content.lastPlayedAt)
+    verify { playerController.setPosition(time = 5000, id = book.chapters[0].id, tag = ListeningEventType.OtherDevice) }
+  }
+
+  @Test
+  fun `applyPending for another book returns null and keeps the pending one`() = scope.runTest {
+    val book = book(currentFile = 0, position = 5000, lastPlayedAt = 1000)
+    val folderSync = folderSync(MemoryBookRepository(book))
+    currentBookStore.updateData { book.id }
+    folderSync.takeOver(book.id, place(file = 1, position = 3000, playedAt = 2000))
+
+    assertNull(folderSync.applyPending(BookId("other")))
+    assertEquals(book.id, folderSync.pending.value?.bookId)
   }
 
   @Test

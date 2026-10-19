@@ -46,7 +46,7 @@ private fun Uri.tree(): Pair<String?, String>? = if (DocumentsContract.isTreeUri
   null
 }
 
-internal data class TakenOverPosition(
+data class TakenOverPosition(
   val chapterId: ChapterId,
   val positionInChapter: Long,
   val playedAt: Instant,
