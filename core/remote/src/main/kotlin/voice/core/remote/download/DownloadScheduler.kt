@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import voice.core.data.remote.DownloadState
 import voice.core.data.repo.RemoteBookRepo
 import voice.core.data.store.DownloadsOnlyUnmeteredStore
+import voice.core.remote.url.UrlImportWorker
 
 /** Queues one WorkManager job per book; a book already queued or downloading is left alone. */
 @Inject
@@ -41,6 +42,17 @@ public class DownloadScheduler(
   ) {
     workManager.cancelUniqueWork(workName(sourceId, relativePath))
     books.setState(sourceId, relativePath, DownloadState.NotDownloaded, null)
+  }
+
+  /** Imports a direct url (file or zip) with the same network rules as a book download. */
+  public suspend fun enqueueUrl(url: String) {
+    val network = if (onlyUnmetered.data.first()) NetworkType.UNMETERED else NetworkType.CONNECTED
+    val request = OneTimeWorkRequestBuilder<UrlImportWorker>()
+      .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+      .setInputData(UrlImportWorker.inputData(url))
+      .addTag(TAG)
+      .build()
+    workManager.enqueueUniqueWork("url:$url", ExistingWorkPolicy.KEEP, request)
   }
 
   public fun workName(

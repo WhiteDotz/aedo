@@ -1,0 +1,52 @@
+package voice.core.remote.url
+
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class ZipExtractorTest {
+
+  @get:Rule
+  val folder = TemporaryFolder()
+
+  private fun zip(entries: Map<String, String>): File {
+    val file = folder.newFile("pack.zip")
+    ZipOutputStream(file.outputStream()).use { out ->
+      entries.forEach { (name, content) ->
+        out.putNextEntry(ZipEntry(name))
+        out.write(content.toByteArray())
+        out.closeEntry()
+      }
+    }
+    return file
+  }
+
+  @Test
+  fun `extracts only audio and images, flat, and skips traversal and hidden entries`() {
+    val zip = zip(
+      mapOf(
+        "01.mp3" to "one",
+        "sub/02.mp3" to "two",
+        "../evil.mp3" to "evil",
+        "notas.txt" to "txt",
+        ".DS_Store" to "ds",
+        "sub/" to "",
+        "cover.jpg" to "img",
+      ),
+    )
+    val into = folder.newFolder("book")
+
+    val written = ZipExtractor.extractAudio(zip, into)
+
+    written.map { it.name }.sorted() shouldContainExactly listOf("01.mp3", "02.mp3", "cover.jpg")
+    File(into, "02.mp3").readText() shouldBe "two"
+    File(into, "evil.mp3").exists() shouldBe false
+    File(into.parentFile, "evil.mp3").exists() shouldBe false
+    File(into, "notas.txt").exists() shouldBe false
+  }
+}
