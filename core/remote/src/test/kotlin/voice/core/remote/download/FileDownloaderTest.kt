@@ -1,0 +1,98 @@
+package voice.core.remote.download
+
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.booleans.shouldBeFalse
+import io.kotest.matchers.booleans.shouldBeTrue
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import voice.core.remote.webdav.WebDavClient
+import java.io.File
+
+class FileDownloaderTest {
+
+  @get:Rule
+  val folder = TemporaryFolder()
+
+  private val server = MockWebServer()
+  private val downloader = FileDownloader(WebDavClient(OkHttpClient()))
+  private val body = "abcdefghij"
+
+  @Before
+  fun start() = server.start()
+
+  @After
+  fun stop() = server.close()
+
+  private fun target(name: String = "El túnel [B0DNNQXDDM].m4b") = File(folder.root, name)
+
+  @Test
+  fun `writes the exact bytes to a file with the decoded name`() = runTest {
+    server.enqueue(MockResponse.Builder().code(200).body(body).build())
+    val target = target()
+    val progress = mutableListOf<Long>()
+
+    downloader.download(server.url("/El%20t%C3%BAnel.m4b"), null, target, expectedSize = body.length.toLong()) { progress += it }
+
+    target.readText() shouldBe body
+    target.name shouldBe "El túnel [B0DNNQXDDM].m4b"
+    File(target.path + ".part").exists().shouldBeFalse()
+    progress.last() shouldBe body.length.toLong()
+  }
+
+  @Test
+  fun `resumes from the part file with a Range header`() = runTest {
+    val target = target()
+    File(target.path + ".part").writeText(body.take(4))
+    server.enqueue(MockResponse.Builder().code(206).body(body.drop(4)).build())
+
+    downloader.download(server.url("/a.m4b"), null, target, expectedSize = body.length.toLong())
+
+    server.takeRequest().headers["Range"] shouldBe "bytes=4-"
+    target.readText() shouldBe body
+  }
+
+  @Test
+  fun `restarts when the server ignores the range`() = runTest {
+    val target = target()
+    File(target.path + ".part").writeText(body.take(4))
+    server.enqueue(MockResponse.Builder().code(200).body(body).build())
+
+    downloader.download(server.url("/a.m4b"), null, target, expectedSize = body.length.toLong())
+
+    target.readText() shouldBe body
+  }
+
+  @Test
+  fun `keeps the part and throws on size mismatch`() = runTest {
+    val target = target()
+    server.enqueue(MockResponse.Builder().code(200).body(body).build())
+    val expected = body.length.toLong() + 1
+
+    val error = shouldThrow<SizeMismatchException> {
+      downloader.download(server.url("/a.m4b"), null, target, expectedSize = expected)
+    }
+
+    error.expected shouldBe expected
+    error.actual shouldBe body.length.toLong()
+    File(target.path + ".part").exists().shouldBeTrue()
+    target.exists().shouldBeFalse()
+  }
+
+  @Test
+  fun `without an expected size the file is accepted as served`() = runTest {
+    val target = target()
+    server.enqueue(MockResponse.Builder().code(200).body(body).build())
+
+    downloader.download(server.url("/a.m4b"), null, target, expectedSize = null)
+
+    target.readText() shouldBe body
+  }
+}

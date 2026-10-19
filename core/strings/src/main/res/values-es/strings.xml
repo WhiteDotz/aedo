@@ -148,4 +148,6 @@
     <string name="onboarding_analytics_consent_privacy_policy">Política de privacidad</string>
   <string name="listening_log_event_other_device">Posición tomada de otro dispositivo</string>
   <string name="folder_mode_downloads">Descargas</string>
+  <string name="remote_downloads_channel">Descargas</string>
+  <string name="remote_downloading_title">Descargando %1$s</string>
 </resources>

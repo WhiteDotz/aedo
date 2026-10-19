@@ -66,6 +66,10 @@ public annotation class IgnoreFileTagsStore
 @Qualifier
 public annotation class RemoteCredentialStore
 
+/** Download books only on unmetered networks (Wi-Fi). Default true. */
+@Qualifier
+public annotation class DownloadsOnlyUnmeteredStore
+
 @Qualifier
 public annotation class OpenListeningSessionStore
 

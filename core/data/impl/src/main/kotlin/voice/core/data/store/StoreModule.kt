@@ -167,6 +167,13 @@ public interface StoreModule {
 
   @Provides
   @SingleIn(AppScope::class)
+  @DownloadsOnlyUnmeteredStore
+  private fun downloadsOnlyUnmetered(factory: VoiceDataStoreFactory): DataStore<Boolean> {
+    return factory.boolean(fileName = "downloadsOnlyUnmetered", defaultValue = true)
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
   @RemoteCredentialStore
   private fun remoteCredentials(factory: VoiceDataStoreFactory): DataStore<Map<String, String>> {
     return factory.createNoBackup(
