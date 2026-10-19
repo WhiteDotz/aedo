@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavEntry
 import com.mikepenz.aboutlibraries.Libs
@@ -54,11 +55,12 @@ fun OpenSourceLicensesScreen() {
 
 @Composable
 internal fun OpenSourceLicensesScreen(onClose: () -> Unit) {
-  val context = LocalContext.current
+  val resources = LocalResources.current
+  val packageName = LocalContext.current.packageName
 
   // The AboutLibraries plugin generates R.raw.aboutlibraries in the app module, which this module cannot reference directly.
   @SuppressLint("DiscouragedApi")
-  val rawId = remember(context) { context.resources.getIdentifier("aboutlibraries", "raw", context.packageName) }
+  val rawId = remember(resources, packageName) { resources.getIdentifier("aboutlibraries", "raw", packageName) }
   val libraries by produceLibraries { loadContext ->
     if (rawId == 0) {
       Libs(libraries = emptyList(), licenses = emptySet())
