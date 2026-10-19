@@ -74,7 +74,7 @@ fun RemoteSourcesScreen() {
     onRefresh = viewModel::refresh,
     onSyncNow = viewModel::syncNow,
     onDelete = viewModel::delete,
-    onOnlyUnmetered = viewModel::setOnlyUnmetered,
+    onOnlyUnmeteredChange = viewModel::setOnlyUnmetered,
     onAddServer = viewModel::addServer,
     onPasteUrl = { pasteUrl = true },
     onOpenProfile = viewModel::openProfile,
@@ -89,7 +89,7 @@ internal fun RemoteSourcesScreen(
   onRefresh: (String) -> Unit,
   onSyncNow: () -> Unit,
   onDelete: (String) -> Unit,
-  onOnlyUnmetered: (Boolean) -> Unit,
+  onOnlyUnmeteredChange: (Boolean) -> Unit,
   onAddServer: () -> Unit,
   onPasteUrl: () -> Unit,
   onOpenProfile: (String) -> Unit,
@@ -129,7 +129,7 @@ internal fun RemoteSourcesScreen(
       item(key = "wifi") {
         ListItem(
           headlineContent = { Text(stringResource(StringsR.string.remote_only_unmetered)) },
-          trailingContent = { Switch(checked = state.onlyUnmetered, onCheckedChange = onOnlyUnmetered) },
+          trailingContent = { Switch(checked = state.onlyUnmetered, onCheckedChange = onOnlyUnmeteredChange) },
         )
       }
       item(key = "profile") {
