@@ -1,6 +1,7 @@
 # Audiolibros — Plan 2a (tema Negro OLED + licencias): bitácora E2E
 
-Fecha: 2026-10-19. Rama `feat/plan2-tema-licencias`, HEAD `5786655`. APK `app-libre-debug`
+Fecha: 2026-10-19. Rama `feat/plan2-tema-licencias`, Base `5786655` para (a)–(g); el punto (h) corre
+sobre el HEAD de la ola de arreglos, `8a28723`. APK `app-libre-debug`
 (`:app:assembleLibreDebug` up-to-date sobre HEAD; `5786655` solo borró un JSON viejo no usado).
 Dispositivo: AVD `ada_test` (Android 14, API 34 → color dinámico activo), locale en inglés, con
 ventana (`-gpu host`). Capturas `t4-*.png` en el workspace del plan
@@ -21,9 +22,10 @@ esta pasada; los `test-results` suman 800 tests, 0 fallos, 0 errores. **Ningún 
 | e | Licencias abre y lista | PASS | `t4-e-licenses.png`: la lista va de AboutLibraries 14.1.0 a WorkManager Runtime 2.12.0 (el JSON trae 174 entradas) |
 | f | Release con shrinker conserva `@raw/aboutlibraries` | PASS (con nota) | `aapt2`: `raw/aboutlibraries → res/M7.json`; `resources.txt`: "reachable from keep xml file" |
 | g | Tocar una librería abre la licencia | PASS | `t4-g-license-dialog.png`: diálogo con el texto de Apache 2.0 y botón OK |
+| h | Arranque frío con tema forzado (Negro OLED, sistema claro): un solo `onCreate`, sin relaunch; primer frame negro | PASS | `fix-h-coldstart-first.png` = (0,0,0); events: un `wm_on_create_called`, ningún `wm_relaunch`/`wm_on_destroy_called` |
 
 Crash buffer (`adb logcat -c -b crash` antes y `-d -b crash` después de cada punto): 0
-`FATAL EXCEPTION` en (a)–(g).
+`FATAL EXCEPTION` en (a)–(h).
 
 ## (a) Seguir al sistema
 Pasos: Library › ⋯ › Settings › Appearance › Theme. El diálogo (`t4-dialog.png`) muestra las
@@ -92,6 +94,38 @@ también es (0,0,0) (muestras en (600,1050) y (150,1000)), así que no tiene bor
 fondo con scrim. En cambio, el diálogo de tema de la app usa (24,24,24).
 Veredicto: **PASS**.
 
+## (h) Arranque frío con tema forzado
+Build: `:app:assembleLibreDebug` sobre el árbol de `8a28723`, `adb install -r` → `Success`. Tema de la
+app guardado: `run-as … cat files/datastore/themeMode` → `"BLACK"`. Sistema: `adb shell cmd uimode
+night no` → `Night mode: no`. Pasos: `am force-stop mx.whitedot.audiolibros.debug`, `logcat -c`,
+lanzar con `monkey -p … -c android.intent.category.LAUNCHER 1`.
+
+`adb logcat -d -s ActivityTaskManager` (sin las líneas `takeTaskSnapshot`/`no WPC`):
+```
+I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=mx.whitedot.audiolibros.debug/voice.app.features.MainActivity} … result code=0
+I ActivityTaskManager: Displayed mx.whitedot.audiolibros.debug/voice.app.features.MainActivity for user 0: +3s202ms
+```
+Un `START`, un `Displayed`, ninguna línea de relaunch. ATM no registra un `Activity.recreate()` hecho
+dentro del proceso, así que también se leyó `adb logcat -d -b events`: en el arranque hay un solo
+`wm_on_create_called: [149166687,voice.app.features.MainActivity,performCreate,71]` y ningún
+`wm_on_destroy_called`/`wm_relaunch_resume_activity` para MainActivity. Un segundo arranque frío
+dio lo mismo (`wm_on_create_called … performCreate,37`, `Displayed … +1s276ms`).
+
+Primer frame (25 `screencap` seguidos desde el lanzamiento): f02–f04 son la ventana de arranque del
+sistema (fondo (250,250,250) con el ícono; la dibuja el sistema con el modo del sistema, fuera del
+alcance de AppCompat: `fix-h-coldstart-splash.png`), f05 es el fundido de salida de esa ventana
+((41,41,41), ya con la barra "Library" oscura: `fix-h-coldstart-transition.png`) y desde f06 la
+biblioteca está en negro: `fix-h-coldstart-first.png`, muestras (540,1200) (20,2100) (1060,800)
+(540,60) = (0,0,0). Ningún frame de la app con el esquema claro del sistema.
+
+Cambio dentro de la sesión (Appearance › Theme › Light, con la app abierta): events muestra
+`wm_on_stop_called … handleRelaunchActivity`, `wm_on_destroy_called`, `wm_on_create_called …
+performCreate,11` con el mismo PID 4991, o sea el recreate estándar de AppCompat (aceptado por la
+decisión de no añadir `configChanges="uiMode"`). ATM no registra nada. La app queda clara
+(`fix-h-insession-light.png`, hoja en tonos claros, fondo con scrim (170,168,173)); crash buffer
+vacío. Después se volvió a Black (OLED) (`themeMode` → `"BLACK"`).
+Veredicto: **PASS**.
+
 ## Estado al cerrar
-El emulador `ada_test` queda encendido, con el APK debug instalado y la app abierta (PID 3313) en la hoja
-Settings. Tema de la app: Black (OLED). Sistema: `Night mode: no`.
+El emulador `ada_test` queda encendido, con el APK debug de la ola de arreglos instalado y la app
+abierta (PID 4991) en Settings. Tema de la app: Black (OLED). Sistema: `Night mode: no`.
