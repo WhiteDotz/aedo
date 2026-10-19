@@ -347,6 +347,6 @@ class SettingsViewModel(
 
 private fun String.urlEncoded(): String = URLEncoder.encode(this, StandardCharsets.UTF_8.name())
 
-private const val IDEAS_URL = "https://github.com/mistermo-vibecode/VoicePlus/discussions/categories/ideas"
-private const val BUG_REPORT_URL = "https://github.com/mistermo-vibecode/VoicePlus/issues/new"
-private const val PRIVACY_POLICY_URL = "https://github.com/mistermo-vibecode/VoicePlus/blob/main/PRIVACY.md"
+private const val IDEAS_URL = "https://github.com/whitedotx/audiolibros/discussions/categories/ideas"
+private const val BUG_REPORT_URL = "https://github.com/whitedotx/audiolibros/issues/new"
+private const val PRIVACY_POLICY_URL = "https://github.com/whitedotx/audiolibros/blob/main/PRIVACY.md"

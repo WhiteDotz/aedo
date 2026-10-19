@@ -38,10 +38,10 @@ android {
   }
 
   defaultConfig {
-    applicationId = "com.github.mistermo_vibecode.voiceplus"
+    applicationId = "mx.whitedot.audiolibros"
     // Keep these as literals so F-Droid's tag checker can discover releases.
-    versionName = "1.29"
-    versionCode = 5408022
+    versionName = "0.1.0"
+    versionCode = 1
 
     testInstrumentationRunner = "voice.app.VoiceJUnitRunner"
   }

@@ -38,7 +38,6 @@ releases
 docs/fdroid/
 docs/fdroid-release-plan.md
 docs/fdroid-release-howto.md
-docs/superpowers/
 docs/storage-resilience-analysis.md
 docs/SABP storage.md
 docs/google-play-release-howto.md
@@ -65,3 +64,6 @@ CLAUDE.md
 
 # Local device data pulls — never commit
 device-backup*/
+
+# superpowers plan workspaces (scratch)
+.superpowers/

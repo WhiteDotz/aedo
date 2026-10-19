@@ -1,0 +1,11 @@
+# Audible RE prior art (agent 1, 2026-10-18)
+- mkb79/Audible (Py, AGPL, v0.13.0 2026-10-12): endpoints /1.0/library, /1.0/content/{asin}/metadata (chapter_info Tree/Flat), annotations/lastpositions, PUT lastpositions/{asin} {acr,asin,position_ms}; clips/notes via FionaCDEServiceEngine sidecar
+- mkb79/audible-cli (v0.6.0 2026-09-01); mkb79/audible-rs (Rust MIT, alpha, adds annotations + SQLite sync)
+- Libation 14.2.2 (2026-09-16, GPL, AAXClean engine, ABS upload). Sep 2026 CustomerThrottled wave.
+- Audnexus (GPL) → successor AudiobookDB / audiosilo-meta (Go, Jul 2026)
+- Chapter JSON: content_metadata.chapter_info{brandIntroDurationMs, brandOutroDurationMs, chapters[{title,start_offset_ms,length_ms,chapters[]}]}
+- Sync lesson: read-before-write, never clobber newer device; batch GET capped ~25
+- No Audible APK decompile writeups found.
+- Clones/players: Voice (Kotlin, soft maint), BookPlayer (iOS, ABS/Jellyfin), Lissen (ABS client, 1.11.17 Aug 2026), Vaani (Flutter ABS client AGPL), sunil-dhaka/Audiobook (Kotlin Media3 local), bookplayer-android (own sync), Flow-Book (Flutter Librivox)
+- open-whispersync (Kobo↔ABS via aeneas), ferric (Rust clean-room auth)
+- Irrelevant for us: DRM, activation bytes, device registration.

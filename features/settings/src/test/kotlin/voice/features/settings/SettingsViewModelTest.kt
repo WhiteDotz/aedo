@@ -146,7 +146,7 @@ class SettingsViewModelTest {
     verify {
       navigator.goTo(
         Destination.Website(
-          "https://github.com/mistermo-vibecode/VoicePlus/discussions/categories/ideas",
+          "https://github.com/whitedotx/audiolibros/discussions/categories/ideas",
         ),
       )
     }
@@ -159,7 +159,7 @@ class SettingsViewModelTest {
     verify {
       navigator.goTo(
         match<Destination.Website> {
-          it.url.startsWith("https://github.com/mistermo-vibecode/VoicePlus/issues/new?") &&
+          it.url.startsWith("https://github.com/whitedotx/audiolibros/issues/new?") &&
             it.url.contains("template=bug.yml") &&
             it.url.contains("version=1.2.3") &&
             it.url.contains("androidversion=") &&

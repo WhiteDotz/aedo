@@ -17,13 +17,13 @@ internal object BackupFileNames {
   const val LEGACY_PRIMARY = "voiceplus-backup.json"
   const val LEGACY_PREVIOUS = "voiceplus-backup.previous.json"
 
-  private const val AUTO_PREFIX = "voiceplus-backup-"
-  private const val MANUAL_PREFIX = "voiceplus-manual-"
+  private const val AUTO_PREFIX = "audiolibros-backup-"
+  private const val MANUAL_PREFIX = "audiolibros-manual-"
   private const val SUFFIX = ".zip"
 
   private val FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS").withZone(ZoneOffset.UTC)
   private val LEGACY_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
-  private val NAME = Regex("""^voiceplus-(backup|manual)-(\d{8}-\d{6}(?:-\d{3})?)(?:-([0-9a-f]{8}))?\.(?:json|zip)$""")
+  private val NAME = Regex("""^(?:audiolibros|voiceplus)-(backup|manual)-(\d{8}-\d{6}(?:-\d{3})?)(?:-([0-9a-f]{8}))?\.(?:json|zip)$""")
 
   fun fileName(
     manual: Boolean,
@@ -37,7 +37,7 @@ internal object BackupFileNames {
     val legacy: Boolean,
   )
 
-  /** Null when [displayName] is not a VoicePlus backup file. */
+  /** Null when [displayName] is not a backup file (Audiolibros, or VoicePlus for migration). */
   fun parse(displayName: String): Parsed? {
     if (displayName == LEGACY_PRIMARY || displayName == LEGACY_PREVIOUS) {
       return Parsed(savedAt = null, manual = false, legacy = true)

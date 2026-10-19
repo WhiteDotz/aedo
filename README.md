@@ -1,13 +1,24 @@
-# VoicePlus
+# Audiolibros
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![F-Droid](https://img.shields.io/f-droid/v/com.github.mistermo_vibecode.voiceplus.svg?logo=f-droid)](https://f-droid.org/packages/com.github.mistermo_vibecode.voiceplus/)
-[![Downloads](https://img.shields.io/github/downloads/Mistermo-vibecode/VoicePlus/total.svg)](https://github.com/Mistermo-vibecode/VoicePlus/releases)
-[![CI](https://github.com/Mistermo-vibecode/VoicePlus/actions/workflows/ci.yml/badge.svg)](https://github.com/Mistermo-vibecode/VoicePlus/actions/workflows/ci.yml)
+Reproductor de audiolibros para Android sin cuenta, sin tienda y sin DRM: le das tus archivos
+(una carpeta del teléfono, un servidor WebDAV propio o una URL directa) y la app descarga,
+reproduce y sincroniza posición, bookmarks y clips entre teléfonos por perfil, con un sidecar en
+tu propio servidor. Lo que Audible hace bien (player, timer, clips con nota, car mode, stats),
+sin Audible.
 
-An open-source audiobook player for Android, with personal shelves, series grouping, listening history and flexible playback controls. No accounts, ads or analytics.
+Fork de [VoicePlus](https://github.com/mistermo-vibecode/VoicePlus) (Mistermo), a su vez fork de
+[Voice](https://github.com/PaulWoitaschek/Voice) (Paul Woitaschek). GPL-3. Diseño en
+`docs/superpowers/specs/2026-10-18-audiolibros-design.md`; plan de implementación en
+`docs/superpowers/plans/`.
 
-Built on [Voice](https://github.com/PaulWoitaschek/Voice) by Paul Woitaschek and contributors.
+`applicationId`: `mx.whitedot.audiolibros`. Build: JDK 21, `./gradlew :app:assembleLibreDebug`.
+
+---
+
+## Lo que hereda de VoicePlus
+
+Lo de abajo es el README original de VoicePlus v1.29 (features, build, licencia); sigue vigente
+salvo el nombre y el id de la app.
 
 ## Screenshots
 

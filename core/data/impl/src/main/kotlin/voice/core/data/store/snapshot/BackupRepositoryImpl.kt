@@ -375,7 +375,7 @@ public class BackupRepositoryImpl internal constructor(
     }
   }
 
-  /** All VoicePlus backup files in the folder, newest first (legacy fixed-name bundles last). */
+  /** All backup files in the folder, newest first (legacy fixed-name bundles last). */
   private fun listEntries(treeUri: Uri): List<BackupEntry> {
     val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
     val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId)

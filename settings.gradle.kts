@@ -33,6 +33,8 @@ develocity {
   buildScan {
     termsOfUseUrl = "https://gradle.com/terms-of-service"
     termsOfUseAgree = "yes"
+    // Audiolibros: never upload build scans to gradle.com (hostnames, paths).
+    publishing.onlyIf { false }
   }
 }
 
