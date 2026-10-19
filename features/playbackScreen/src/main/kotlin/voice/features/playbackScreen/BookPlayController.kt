@@ -81,7 +81,7 @@ fun BookPlayScreen(
       context.getString(
         StringsR.string.sync_took_over,
         notice.chapterNumber,
-        formatTime(notice.taken.to.positionInChapter),
+        formatTime(notice.position),
         from,
       )
     },

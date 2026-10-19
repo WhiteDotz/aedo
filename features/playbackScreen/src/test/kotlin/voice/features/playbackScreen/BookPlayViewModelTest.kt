@@ -143,9 +143,29 @@ class BookPlayViewModelTest {
 
     advanceUntilIdle()
 
-    viewModel.takeOverNotice.value shouldBe TakeOverNotice(taken, chapterNumber = 2)
+    // the second file starts after the three marks of the first one; 3 s into its first mark
+    viewModel.takeOverNotice.value shouldBe TakeOverNotice(taken, chapterNumber = 4, position = 3000)
     viewModel.takeOverNoticeShown()
     viewModel.takeOverNotice.value shouldBe null
+  }
+
+  @Test
+  fun `the take over notice counts chapter marks and positions inside the mark, like the player`() = scope.runTest {
+    val taken = PendingTakeOver(
+      bookId = book.id,
+      from = TakenOverPosition(book.chapters[0].id, 0, Instant.EPOCH),
+      fromSpeed = 1F,
+      to = TakenOverPosition(book.chapters[0].id, 2.minutes.inWholeMilliseconds + 57_000, Instant.ofEpochMilli(2000)),
+      speed = 1F,
+      deviceLabel = "ana · Pixel",
+    )
+    coEvery { folderSync.applyPending(book.id) } returns taken
+    val viewModel = viewModel()
+
+    advanceUntilIdle()
+
+    // "Middle Section" is the second mark of the first file and starts at 2:00
+    viewModel.takeOverNotice.value shouldBe TakeOverNotice(taken, chapterNumber = 2, position = 57_000)
   }
 
   @Test

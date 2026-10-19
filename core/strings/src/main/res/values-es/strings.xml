@@ -199,6 +199,6 @@
   <string name="remote_download_failed">Falló la descarga, toca para reintentar</string>
   <string name="remote_delete_download">Borrar descarga</string>
   <string name="sync_took_over">Saltaste a Cap. %1$d · %2$s%3$s</string>
-  <string name="sync_took_over_from"> (%1$s)</string>
+  <string name="sync_took_over_from">" (%1$s)"</string>
   <string name="sync_undo">Deshacer</string>
 </resources>

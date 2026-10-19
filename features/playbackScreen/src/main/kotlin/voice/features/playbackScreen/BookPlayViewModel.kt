@@ -110,8 +110,21 @@ class BookPlayViewModel(
   /** A place another device reached while this book sat paused here is applied now, with a notice and undo. */
   private suspend fun applyPendingTakeOver() {
     val taken = folderSync.applyPending(bookId) ?: return
-    val chapterNumber = bookRepository.get(bookId)?.chapters?.indexOfFirst { it.id == taken.to.chapterId }?.plus(1) ?: 1
-    _takeOverNotice.value = TakeOverNotice(taken, chapterNumber = chapterNumber.coerceAtLeast(1))
+    val book = bookRepository.get(bookId)
+    val chapterIndex = book?.chapters?.indexOfFirst { it.id == taken.to.chapterId } ?: -1
+    val chapter = book?.chapters?.getOrNull(chapterIndex)
+    val mark = chapter?.markForPosition(taken.to.positionInChapter)
+    // numbered the way the player shows chapters: marks across all files, position inside the mark
+    val number = if (book != null && chapter != null && mark != null) {
+      book.chapters.take(chapterIndex).sumOf { it.chapterMarks.count() } + chapter.chapterMarks.indexOf(mark) + 1
+    } else {
+      1
+    }
+    _takeOverNotice.value = TakeOverNotice(
+      taken,
+      chapterNumber = number.coerceAtLeast(1),
+      position = taken.to.positionInChapter - (mark?.startMs ?: 0L),
+    )
   }
 
   fun takeOverNoticeShown() {
@@ -499,5 +512,8 @@ private fun SleepTimerState.toViewState(): BookPlayViewState.SleepTimerViewState
 /** Another device listened further; the book just jumped there and the listener can undo it. */
 data class TakeOverNotice(
   val taken: PendingTakeOver,
+  /** As the player counts them: chapter marks across all files. */
   val chapterNumber: Int,
+  /** Inside that mark, as the player shows it. */
+  val position: Long,
 )

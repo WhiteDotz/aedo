@@ -26,6 +26,7 @@ class TakeOverSnackbarEffectTest {
       deviceLabel = "prueba · phone",
     ),
     chapterNumber = 1,
+    position = 120_000,
   )
 
   @Test
