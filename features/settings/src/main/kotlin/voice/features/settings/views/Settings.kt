@@ -530,6 +530,16 @@ private fun Dialog(
         onDismiss = listener::dismissDialog,
       )
     }
+    SettingsViewState.Dialog.ThemeMode -> {
+      ThemeDialog(
+        currentMode = viewState.themeMode,
+        onModeSelect = {
+          listener.setThemeMode(it)
+          listener.dismissDialog()
+        },
+        onDismiss = listener::dismissDialog,
+      )
+    }
     SettingsViewState.Dialog.LockscreenSliderMode -> {
       LockscreenSliderDialog(
         currentMode = viewState.lockscreenSliderMode,

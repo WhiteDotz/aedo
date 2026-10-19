@@ -4,13 +4,13 @@ import voice.core.data.GridMode
 import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
+import voice.core.data.ThemeMode
 import java.time.LocalTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 data class SettingsViewState(
-  val useDarkTheme: Boolean,
-  val showDarkThemePref: Boolean,
+  val themeMode: ThemeMode,
   val seekTimeInSeconds: Int,
   val autoRewindInSeconds: Int,
   val appVersion: String,
@@ -29,6 +29,7 @@ data class SettingsViewState(
 ) {
 
   sealed interface Dialog {
+    data object ThemeMode : Dialog
     data object AutoRewindAmount : Dialog
     data object SeekTime : Dialog
     data object AutoSleepTimerDuration : Dialog
@@ -45,8 +46,7 @@ data class SettingsViewState(
   companion object {
     fun preview(): SettingsViewState {
       return SettingsViewState(
-        useDarkTheme = false,
-        showDarkThemePref = true,
+        themeMode = ThemeMode.SYSTEM,
         seekTimeInSeconds = 42,
         autoRewindInSeconds = 12,
         dialog = null,

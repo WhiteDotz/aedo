@@ -21,11 +21,11 @@ import voice.core.data.GridMode
 import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
+import voice.core.data.ThemeMode
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.BooksPerRowStore
-import voice.core.data.store.DarkThemeStore
 import voice.core.data.store.ExperimentalPlaybackPersistenceStore
 import voice.core.data.store.GridModeStore
 import voice.core.data.store.IgnoreFileTagsStore
@@ -35,10 +35,10 @@ import voice.core.data.store.MediaButtonDoubleClickHandlerStore
 import voice.core.data.store.MediaButtonTripleClickHandlerStore
 import voice.core.data.store.SeekTimeStore
 import voice.core.data.store.SleepTimerPreferenceStore
+import voice.core.data.store.ThemeModeStore
 import voice.core.featureflag.FeatureFlag
 import voice.core.featureflag.FolderPickerInSettingsFeatureFlagQualifier
 import voice.core.scanner.MediaScanTrigger
-import voice.core.ui.DARK_THEME_SETTABLE
 import voice.navigation.Destination
 import voice.navigation.Navigator
 import voice.navigation.Origin
@@ -49,8 +49,8 @@ import kotlin.time.Duration.Companion.minutes
 
 @Inject
 class SettingsViewModel(
-  @DarkThemeStore
-  private val useDarkThemeStore: DataStore<Boolean>,
+  @ThemeModeStore
+  private val themeModeStore: DataStore<ThemeMode>,
   @AutoRewindAmountStore
   private val autoRewindAmountStore: DataStore<Int>,
   @SeekTimeStore
@@ -88,7 +88,7 @@ class SettingsViewModel(
 
   @Composable
   fun viewState(): SettingsViewState {
-    val useDarkTheme by remember { useDarkThemeStore.data }.collectAsState(initial = false)
+    val themeMode by remember { themeModeStore.data }.collectAsState(initial = ThemeMode.SYSTEM)
     val autoRewindAmount by remember { autoRewindAmountStore.data }.collectAsState(initial = 0)
     val seekTime by remember { seekTimeStore.data }.collectAsState(initial = 0)
     val gridMode by remember { gridModeStore.data }.collectAsState(initial = GridMode.GRID)
@@ -116,8 +116,7 @@ class SettingsViewModel(
     )
     val ignoreFileTags by remember { ignoreFileTagsStore.data }.collectAsState(initial = false)
     return SettingsViewState(
-      useDarkTheme = useDarkTheme,
-      showDarkThemePref = DARK_THEME_SETTABLE,
+      themeMode = themeMode,
       seekTimeInSeconds = seekTime,
       autoRewindInSeconds = autoRewindAmount,
       dialog = dialog.value,
@@ -148,9 +147,13 @@ class SettingsViewModel(
     navigator.goBack()
   }
 
-  override fun toggleDarkTheme() {
+  override fun onThemeRowClick() {
+    dialog.value = SettingsViewState.Dialog.ThemeMode
+  }
+
+  override fun setThemeMode(mode: ThemeMode) {
     scope.launch {
-      useDarkThemeStore.updateData { !it }
+      themeModeStore.updateData { mode }
     }
   }
 

@@ -13,6 +13,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -23,6 +24,7 @@ import voice.core.data.GridMode
 import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
+import voice.core.data.ThemeMode
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.scanner.MediaScanTrigger
@@ -32,7 +34,7 @@ import voice.navigation.Navigator
 class SettingsViewModelTest {
 
   private val scope = TestScope()
-  private val useDarkThemeStore = MemoryDataStore(false)
+  private val themeModeStore = MemoryDataStore(ThemeMode.SYSTEM)
   private val autoRewindAmountStore = MemoryDataStore(10)
   private val seekTimeStore = MemoryDataStore(30)
   private val gridModeStore = MemoryDataStore(GridMode.GRID)
@@ -54,7 +56,7 @@ class SettingsViewModelTest {
   private val mediaScanTrigger = mockk<MediaScanTrigger>(relaxed = true)
 
   private val viewModel = SettingsViewModel(
-    useDarkThemeStore = useDarkThemeStore,
+    themeModeStore = themeModeStore,
     autoRewindAmountStore = autoRewindAmountStore,
     seekTimeStore = seekTimeStore,
     navigator = navigator,
@@ -111,6 +113,23 @@ class SettingsViewModelTest {
       val changed = awaitItem()
       changed.gridMode shouldBe GridMode.BOOKS
       changed.dialog shouldBe null
+    }
+  }
+
+  @Test
+  fun `theme mode opens its dialog from the row and persists the choice`() = scope.runTest {
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) { viewModel.viewState() }.test {
+      awaitItem().themeMode shouldBe ThemeMode.SYSTEM
+
+      viewModel.onThemeRowClick()
+      awaitItem().dialog shouldBe SettingsViewState.Dialog.ThemeMode
+
+      viewModel.setThemeMode(ThemeMode.BLACK)
+      awaitItem().themeMode shouldBe ThemeMode.BLACK
+
+      viewModel.dismissDialog()
+      awaitItem().dialog shouldBe null
+      themeModeStore.data.first() shouldBe ThemeMode.BLACK
     }
   }
 

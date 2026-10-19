@@ -4,11 +4,13 @@ import voice.core.data.GridMode
 import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
+import voice.core.data.ThemeMode
 import java.time.LocalTime
 
 interface SettingsListener {
   fun close()
-  fun toggleDarkTheme()
+  fun onThemeRowClick()
+  fun setThemeMode(mode: ThemeMode)
   fun setLibraryView(mode: GridMode)
   fun setBooksPerRow(count: Int)
   fun seekAmountChanged(seconds: Int)
@@ -57,7 +59,8 @@ interface SettingsListener {
   companion object {
     fun noop() = object : SettingsListener {
       override fun close() {}
-      override fun toggleDarkTheme() {}
+      override fun onThemeRowClick() {}
+      override fun setThemeMode(mode: ThemeMode) {}
       override fun setLibraryView(mode: GridMode) {}
       override fun setBooksPerRow(count: Int) {}
       override fun seekAmountChanged(seconds: Int) {}

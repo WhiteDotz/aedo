@@ -79,10 +79,8 @@ internal fun AppearanceSettingsSheet(
         style = MaterialTheme.typography.headlineSmall,
       )
       AppearanceSettings(state, listener)
-      if (state.showDarkThemePref) {
-        SettingsDivider()
-        DarkThemeRow(state.useDarkTheme, listener::toggleDarkTheme)
-      }
+      SettingsDivider()
+      ThemeRow(state.themeMode, listener::onThemeRowClick)
     }
   }
 }

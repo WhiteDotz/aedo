@@ -201,4 +201,9 @@
   <string name="sync_took_over">Saltaste a Cap. %1$d · %2$s%3$s</string>
   <string name="sync_took_over_from">" (%1$s)"</string>
   <string name="sync_undo">Deshacer</string>
+  <string name="pref_theme">Tema</string>
+  <string name="theme_system">Seguir al sistema</string>
+  <string name="theme_light">Claro</string>
+  <string name="theme_dark">Oscuro</string>
+  <string name="theme_black">Negro (OLED)</string>
 </resources>

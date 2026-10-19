@@ -547,4 +547,9 @@
   <string name="sync_took_over">Jumped to chapter %1$d · %2$s%3$s</string>
   <string name="sync_took_over_from">" (%1$s)"</string>
   <string name="sync_undo">Undo</string>
+  <string name="pref_theme">Theme</string>
+  <string name="theme_system">Follow the system</string>
+  <string name="theme_light">Light</string>
+  <string name="theme_dark">Dark</string>
+  <string name="theme_black">Black (OLED)</string>
 </resources>
