@@ -41,7 +41,8 @@ public interface StoreModule {
   @SingleIn(AppScope::class)
   @ThemeModeStore
   private fun themeMode(factory: VoiceDataStoreFactory): DataStore<ThemeMode> {
-    return factory.create(ThemeMode.serializer(), ThemeMode.SYSTEM, "themeMode")
+    // A lost theme preference falls back to the system mode; a poisoned one would throw at the root of every composition.
+    return factory.create(ThemeMode.serializer(), ThemeMode.SYSTEM, "themeMode", replaceCorruptedWithDefault = true)
   }
 
   @Provides
