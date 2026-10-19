@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Audiolibros talks to a home WebDAV server over plain HTTP (spec §4.14: LAN / tailnet, HTTPS is v2), and the
+  listener types that address, so no fixed domain list can describe it. Cleartext is therefore allowed for every
+  host. The app sends nothing anywhere else (no telemetry); the only other network use is cover search over HTTPS.
+-->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
+</network-security-config>

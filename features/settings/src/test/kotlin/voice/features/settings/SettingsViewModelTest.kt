@@ -70,6 +70,7 @@ class SettingsViewModelTest {
     experimentalPlaybackPersistenceStore = experimentalPlaybackPersistenceStore,
     ignoreFileTagsStore = ignoreFileTagsStore,
     mediaScanTrigger = mediaScanTrigger,
+    remoteSources = mockk(relaxed = true),
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
   )
 

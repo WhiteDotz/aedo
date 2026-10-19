@@ -18,11 +18,13 @@ import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -192,6 +194,40 @@ private fun Settings(
               )
               SettingsDivider()
             }
+            ListItem(
+              modifier = Modifier.clickable { listener.openRemoteSources() },
+              colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+              leadingContent = {
+                Icon(Icons.Outlined.Cloud, contentDescription = null)
+              },
+              headlineContent = {
+                Text(stringResource(StringsR.string.settings_remote_sources))
+              },
+              supportingContent = {
+                Text(stringResource(StringsR.string.settings_remote_sources_summary))
+              },
+              trailingContent = {
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+              },
+            )
+            SettingsDivider()
+            ListItem(
+              modifier = Modifier.clickable { listener.openProfile() },
+              colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+              leadingContent = {
+                Icon(Icons.Outlined.Person, contentDescription = null)
+              },
+              headlineContent = {
+                Text(stringResource(StringsR.string.settings_profile))
+              },
+              supportingContent = {
+                Text(stringResource(StringsR.string.profile_change_warning))
+              },
+              trailingContent = {
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+              },
+            )
+            SettingsDivider()
             ListItem(
               modifier = Modifier.clickable { listener.openHiddenBooks() },
               colors = ListItemDefaults.colors(containerColor = Color.Transparent),

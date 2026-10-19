@@ -4,8 +4,11 @@ import android.net.Uri
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import voice.core.data.folders.AudiobookFolders
 import voice.core.data.folders.FolderType
+import voice.core.remote.download.DownloadScheduler
 import voice.features.folderPicker.folderPicker.FileTypeSelection
 import voice.navigation.Destination
 import voice.navigation.Destination.OnboardingCompletion
@@ -17,9 +20,26 @@ import voice.navigation.Origin
 class AddContentViewModel(
   private val audiobookFolders: AudiobookFolders,
   private val navigator: Navigator,
+  private val downloadScheduler: DownloadScheduler,
   @Assisted
   private val origin: Origin,
 ) {
+
+  private val scope = MainScope()
+
+  internal fun addServer() {
+    navigator.goTo(Destination.AddRemoteSource(origin))
+  }
+
+  internal fun importUrl(url: String) {
+    scope.launch {
+      downloadScheduler.enqueueUrl(url)
+      when (origin) {
+        Origin.Default -> navigator.setRoot(Destination.BookOverview)
+        Origin.Onboarding -> navigator.goTo(OnboardingCompletion)
+      }
+    }
+  }
 
   internal fun add(
     uri: Uri,

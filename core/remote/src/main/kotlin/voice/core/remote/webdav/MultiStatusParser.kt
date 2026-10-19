@@ -9,6 +9,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.ParserConfigurationException
 
 /**
  * Reads a `207 Multi-Status` body (RFC 4918) into [DavEntry]s, whatever prefix the server gives the `DAV:` namespace.
@@ -53,10 +54,27 @@ internal object MultiStatusParser {
 
   private val documentBuilderFactory: DocumentBuilderFactory = DocumentBuilderFactory.newInstance().apply {
     isNamespaceAware = true
-    // the body comes from a server the listener configured, but never let it pull in external entities
-    setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-    setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-    isXIncludeAware = false
     isExpandEntityReferences = false
+    // the body comes from a server the listener configured, but never let it pull in external entities.
+    // Android's parser (expat) knows none of the Apache feature names and throws on them; the JDK one does.
+    listOf(
+      XMLConstants.FEATURE_SECURE_PROCESSING,
+      "http://apache.org/xml/features/disallow-doctype-decl",
+      "http://xml.org/sax/features/external-general-entities",
+      "http://xml.org/sax/features/external-parameter-entities",
+    ).forEach { feature ->
+      val enable = feature != "http://xml.org/sax/features/external-general-entities" &&
+        feature != "http://xml.org/sax/features/external-parameter-entities"
+      try {
+        setFeature(feature, enable)
+      } catch (_: ParserConfigurationException) {
+        // this parser doesn't know the feature; entities are already not expanded
+      }
+    }
+    try {
+      isXIncludeAware = false
+    } catch (_: UnsupportedOperationException) {
+      // not supported on Android's factory
+    }
   }
 }

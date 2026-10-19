@@ -29,6 +29,8 @@ internal fun SelectFolder(
   onBack: () -> Unit,
   onAdd: (FileTypeSelection, Uri) -> Unit,
   origin: Origin,
+  onServer: () -> Unit,
+  onUrl: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -70,7 +72,7 @@ internal fun SelectFolder(
             style = MaterialTheme.typography.bodyLarge,
           )
           Spacer(modifier = Modifier.size(24.dp))
-          SelectFolderButtonRow(onAdd)
+          SelectFolderButtonRow(onAdd, onServer, onUrl)
         }
       }
     },
@@ -91,5 +93,7 @@ private fun SelectFolderPreview() {
     onBack = {},
     onAdd = { _, _ -> },
     origin = Origin.Default,
+    onServer = {},
+    onUrl = {},
   )
 }

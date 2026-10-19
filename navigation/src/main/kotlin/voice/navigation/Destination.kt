@@ -110,6 +110,24 @@ sealed interface Destination {
   }
 
   @Serializable
+  data class AddRemoteSource(val origin: Origin) : Compose {
+    override val trackingName: String get() = "AddRemoteSource"
+  }
+
+  @Serializable
+  data class ProfilePicker(
+    val sourceId: String,
+    val origin: Origin,
+  ) : Compose {
+    override val trackingName: String get() = "ProfilePicker"
+  }
+
+  @Serializable
+  data object RemoteSources : Compose {
+    override val trackingName: String get() = "RemoteSources"
+  }
+
+  @Serializable
   data object OnboardingCompletion : Compose {
     override val trackingName: String get() = "OnboardingCompletion"
   }

@@ -24,6 +24,7 @@ public class RemoteLibraryRefresher(
   private val credentials: RemoteCredentials,
 ) {
 
+  @IgnorableReturnValue
   public suspend fun refresh(sourceId: String): RefreshResult {
     val source = sources.get(sourceId) ?: return RefreshResult.Unreachable("unknown source $sourceId")
     return try {

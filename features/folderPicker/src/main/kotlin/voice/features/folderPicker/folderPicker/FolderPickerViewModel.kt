@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import voice.core.data.folders.AudiobookFolders
+import voice.core.data.folders.FolderType
 import voice.core.documentfile.nameWithoutExtension
 import voice.navigation.Destination
 import voice.navigation.Navigator
@@ -32,7 +33,8 @@ class FolderPickerViewModel(
   private fun items(): Flow<List<FolderPickerViewState.Item>> {
     return audiobookFolders.all().map { folders ->
       withContext(Dispatchers.IO) {
-        folders.flatMap { (folderType, folders) ->
+        // the app-owned download root is not a folder the listener chose; it has its own screen
+        folders.filterKeys { it != FolderType.Downloads }.flatMap { (folderType, folders) ->
           folders.map { (documentFile, uri) ->
             FolderPickerViewState.Item(
               name = documentFile.nameWithoutExtension(),

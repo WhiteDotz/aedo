@@ -21,6 +21,7 @@ import voice.core.data.GridMode
 import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
+import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.BooksPerRowStore
@@ -40,6 +41,7 @@ import voice.core.scanner.MediaScanTrigger
 import voice.core.ui.DARK_THEME_SETTABLE
 import voice.navigation.Destination
 import voice.navigation.Navigator
+import voice.navigation.Origin
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.LocalTime
@@ -76,6 +78,7 @@ class SettingsViewModel(
   @IgnoreFileTagsStore
   private val ignoreFileTagsStore: DataStore<Boolean>,
   private val mediaScanTrigger: MediaScanTrigger,
+  private val remoteSources: RemoteSourceRepo,
   dispatcherProvider: DispatcherProvider,
 ) : RetainedViewModel(MainScope(dispatcherProvider)),
   SettingsListener {
@@ -234,6 +237,17 @@ class SettingsViewModel(
 
   override fun openHiddenBooks() {
     navigator.goTo(Destination.HiddenBooks)
+  }
+
+  override fun openRemoteSources() {
+    navigator.goTo(Destination.RemoteSources)
+  }
+
+  override fun openProfile() {
+    scope.launch {
+      val source = remoteSources.all().firstOrNull()
+      navigator.goTo(if (source == null) Destination.RemoteSources else Destination.ProfilePicker(source.id, Origin.Default))
+    }
   }
 
   override fun openBackup() {

@@ -1,6 +1,8 @@
 package voice.core.remote.webdav
 
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -22,14 +24,14 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
   public suspend fun list(
     url: HttpUrl,
     credentials: WebDavCredentials?,
-  ): List<DavEntry> {
+  ): List<DavEntry> = withContext(Dispatchers.IO) {
     val request = request(url, credentials)
       .method("PROPFIND", PROPFIND_BODY.toRequestBody(XML))
       .header("Depth", "1")
       .build()
     okHttpClient.newCall(request).executeAsync().use { response ->
       response.requireSuccess("PROPFIND")
-      return MultiStatusParser.parse(response.body.string(), url)
+      MultiStatusParser.parse(response.body.string(), url)
     }
   }
 
@@ -57,7 +59,7 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
     url: HttpUrl,
     credentials: WebDavCredentials?,
     fromByte: Long = 0,
-  ): Response {
+  ): Response = withContext(Dispatchers.IO) {
     val request = request(url, credentials)
       .get()
       .apply { if (fromByte > 0) header("Range", "bytes=$fromByte-") }
@@ -67,18 +69,18 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
       response.close()
       throw WebDavException(response.code, "GET $url")
     }
-    return response
+    response
   }
 
   /** The text at [url], or null when the server has no such file (404). */
   public suspend fun getText(
     url: HttpUrl,
     credentials: WebDavCredentials?,
-  ): String? {
+  ): String? = withContext(Dispatchers.IO) {
     okHttpClient.newCall(request(url, credentials).get().build()).executeAsync().use { response ->
-      if (response.code == 404) return null
+      if (response.code == 404) return@withContext null
       response.requireSuccess("GET")
-      return response.body.string()
+      response.body.string()
     }
   }
 
@@ -87,7 +89,7 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
     credentials: WebDavCredentials?,
     bytes: ByteArray,
     contentType: String = "application/json",
-  ) {
+  ): Unit = withContext(Dispatchers.IO) {
     val request = request(url, credentials).put(bytes.toRequestBody(contentType.toMediaType())).build()
     okHttpClient.newCall(request).executeAsync().use { it.requireSuccess("PUT") }
   }
@@ -96,10 +98,10 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
   public suspend fun mkcol(
     url: HttpUrl,
     credentials: WebDavCredentials?,
-  ) {
+  ): Unit = withContext(Dispatchers.IO) {
     val request = request(url, credentials).method("MKCOL", null).build()
     okHttpClient.newCall(request).executeAsync().use { response ->
-      if (response.code == 405) return
+      if (response.code == 405) return@withContext
       response.requireSuccess("MKCOL")
     }
   }

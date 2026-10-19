@@ -18,6 +18,8 @@ dependencies {
   implementation(projects.core.data.api)
   implementation(projects.core.documentfile)
   implementation(projects.navigation)
+  implementation(projects.core.remote)
+  implementation(projects.features.remoteLibrary)
   implementation(projects.core.featureflag)
 
   implementation(libs.coil)
