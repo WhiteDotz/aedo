@@ -8,8 +8,7 @@ import java.util.UUID
 /**
  * What one device knows about its books, in `.voice/sync-<device>.json` inside a library folder. Books are known by
  * their [voice.core.data.syncKey], because their ids differ on every device.
- */
-/**
+ *
  * @param label how the device introduces itself ("ana · Pixel 7"), for the "taken over from" notice
  */
 @Serializable

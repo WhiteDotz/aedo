@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
@@ -81,7 +83,10 @@ public class FolderSync internal constructor(
   /** A place from another device waiting for the listener to come back to the current book. */
   public val pending: StateFlow<PendingTakeOver?> = _pending.asStateFlow()
 
-  private val scope = CoroutineScope(SupervisorJob() + dispatcherProvider.io)
+  private val scope = CoroutineScope(
+    SupervisorJob() + dispatcherProvider.io +
+      CoroutineExceptionHandler { _, e -> Logger.w(e, "Sync failed") },
+  )
 
   // two syncs at once could both move the same book and add the jump to its history twice
   private val lock = Mutex()
@@ -134,8 +139,9 @@ public class FolderSync internal constructor(
       val profile = profileStore.data.first()
       if (profile != null) {
         val roots = folders[FolderType.Downloads].orEmpty().map { it.uri }
+        val placesSince = placesSince(profile)
         remoteSources.all().forEach { source ->
-          syncScope(SyncScope.Remote(source.id, profile), "$profile · $deviceLabel") { books -> books.keyedUnder(roots) }
+          syncScope(SyncScope.Remote(source.id, profile), "$profile · $deviceLabel", placesSince) { books -> books.keyedUnder(roots) }
         }
       }
       // mid-scan, the book played last may not be in the library yet
@@ -156,6 +162,7 @@ public class FolderSync internal constructor(
   private suspend fun syncScope(
     syncScope: SyncScope,
     label: String?,
+    placesSince: Long = 0,
     keyed: (List<Book>) -> List<KeyedBook>,
   ) {
     // without a file of its own, the files of the other devices would undo the renames and deletions made here
@@ -168,11 +175,19 @@ public class FolderSync internal constructor(
     val files = inScope(syncScope) { syncStore.read(syncScope) } ?: return
     val ownFile = files[ownFileName]
     val own = ownFile?.books.orEmpty()
-    val others = (files - ownFileName).values
     val now = clock.millis()
+    val others = (files - ownFileName).values.map { it.withoutFuturePlaces(now) }
     val synced = books.groupBy(keySelector = { it.key }, valueTransform = { it.book })
       .mapValues { (key, copies) ->
-        val mine = copies.toSyncedBook(bookmarks, sessions, deviceId(), own[key], ownFileExists = ownFile != null, now = now)
+        val mine = copies.toSyncedBook(
+          bookmarks,
+          sessions,
+          deviceId(),
+          own[key],
+          ownFileExists = ownFile != null,
+          now = now,
+          placesSince = placesSince,
+        )
         val newest = others.mapNotNull { it.books[key] }.fold(mine, SyncedBook::with)
         val winner = others.firstOrNull { newest.place != null && it.books[key]?.place == newest.place }?.label
         // before writing, so if the app stops in between, the next sync sends back what it took, not what it replaced
@@ -289,8 +304,14 @@ public class FolderSync internal constructor(
   /** Applies the parked place of [bookId], if any, and returns it so the UI can say so and offer undo. */
   public suspend fun applyPending(bookId: BookId): PendingTakeOver? {
     val taken = _pending.value?.takeIf { it.bookId == bookId } ?: return null
-    apply(bookId, taken.to, taken.speed)
     _pending.update { if (it == taken) null else it }
+    val content = bookRepository.get(bookId)?.content ?: return null
+    // parked a while ago: since then the listener may have played it from the library, a headset or the notification
+    val movedHere = content.lastPlayedAt != taken.from.playedAt ||
+      content.currentChapter != taken.from.chapterId ||
+      content.positionInChapter != taken.from.positionInChapter
+    if (movedHere || playStateManager.playState == PlayStateManager.PlayState.Playing) return null
+    apply(bookId, taken.to, taken.speed)
     return taken
   }
 
@@ -325,25 +346,34 @@ public class FolderSync internal constructor(
     }
   }
 
+  // IOException from the network or the files, SecurityException when the listener took the folder's access away,
+  // IllegalArgumentException from a storage provider whose file went away, and whatever else a server or provider
+  // throws: all of it is recorded against the scope, none of it may take the process down
   private suspend inline fun <T> inScope(
     syncScope: SyncScope,
     action: () -> T,
   ): T? = try {
     action()
-  } catch (e: IOException) {
+  } catch (e: CancellationException) {
+    throw e
+  } catch (e: Exception) {
     Logger.w(e, "Could not sync $syncScope")
     mark(syncScope, e.message ?: e.javaClass.simpleName)
     null
-  } catch (e: SecurityException) {
-    // the listener took away the access to the folder
-    Logger.w(e, "Could not sync $syncScope")
-    mark(syncScope, e.message ?: e.javaClass.simpleName)
-    null
-  } catch (e: IllegalArgumentException) {
-    // how the storage provider reports a file or storage that went away since the last query
-    Logger.w(e, "Could not sync $syncScope")
-    mark(syncScope, e.message ?: e.javaClass.simpleName)
-    null
+  }
+
+  /**
+   * Progress made under a previous profile stays there: after a switch, only places played since the switch are
+   * exported to the new profile. The profile seen last and the time of the switch live next to the device id.
+   */
+  private fun placesSince(profile: String): Long {
+    val file = File(context.noBackupFilesDir, "folderSyncProfile")
+    val lines = file.takeIf { it.exists() }?.readText()?.lines().orEmpty()
+    val last = lines.getOrNull(0)?.takeIf { it.isNotEmpty() }
+    if (last == profile) return lines.getOrNull(1)?.toLongOrNull() ?: 0L
+    val since = if (last == null) 0L else clock.millis()
+    file.writeText("$profile\n$since")
+    return since
   }
 
   // not backed up, so a phone restored from a backup counts as another device

@@ -37,6 +37,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -429,6 +430,81 @@ class FolderSyncTest {
       expected = SyncFile(mapOf(book.key() to SyncedBook(deletedBookmarks = mapOf(bookmark.id.value to 2000)))),
       actual = written.single(),
     )
+  }
+
+  @Test
+  fun `a parked place is dropped when the book was played here since`() = scope.runTest {
+    val book = book(currentFile = 0, position = 5000, lastPlayedAt = 1000)
+    val repo = MemoryBookRepository(book)
+    currentBookStore.updateData { book.id }
+    val folderSync = folderSync(repo)
+    folderSync.takeOver(book.id, place(file = 1, position = 3000, speed = 1.5F, playedAt = 2000))
+    repo.updateBook(book.id) { it.copy(positionInChapter = 7000, lastPlayedAt = Instant.ofEpochMilli(3000)) }
+
+    assertNull(folderSync.applyPending(book.id))
+
+    assertNull(folderSync.pending.value)
+    assertEquals(7000, repo.get(book.id)!!.content.positionInChapter)
+  }
+
+  @Test
+  fun `a parked place is not applied while the book is playing`() = scope.runTest {
+    val book = book(currentFile = 0, position = 5000, lastPlayedAt = 1000)
+    val repo = MemoryBookRepository(book)
+    currentBookStore.updateData { book.id }
+    val folderSync = folderSync(repo)
+    folderSync.takeOver(book.id, place(file = 1, position = 3000, speed = 1.5F, playedAt = 2000))
+    playStateManager.playState = PlayStateManager.PlayState.Playing
+
+    assertNull(folderSync.applyPending(book.id))
+
+    assertNull(folderSync.pending.value)
+    assertEquals(5000, repo.get(book.id)!!.content.positionInChapter)
+  }
+
+  @Test
+  fun `an unexpected error while syncing a scope is recorded, not thrown`() = scope.runTest {
+    val book = book(currentFile = 0, position = 5000, lastPlayedAt = 1000)
+    coEvery { syncStore.read(SyncScope.Folder(folder())) } throws IllegalStateException("boom")
+    val folderSync = folderSync(MemoryBookRepository(book))
+
+    folderSync.sync()
+
+    assertEquals("boom", folderSync.status.value[SyncScope.Folder(folder())]?.lastError)
+  }
+
+  @Test
+  fun `a place from a clock far in the future is neither taken nor written back`() = scope.runTest {
+    val book = book(currentFile = 0, position = 5000, lastPlayedAt = 1000)
+    val repo = MemoryBookRepository(book)
+    otherDevice(book, SyncedBook(place = place(file = 1, position = 3000, speed = 1F, playedAt = NOW + 2 * 24 * 60 * 60 * 1000L)))
+
+    folderSync(repo).sync()
+
+    assertEquals(5000, repo.get(book.id)!!.content.positionInChapter)
+    assertEquals(place(file = 0, position = 5000, speed = 1F, playedAt = 1000), written.last().books[book.key()]?.place)
+  }
+
+  @Test
+  fun `after switching profile, progress from before the switch is not exported to the new profile`() = scope.runTest {
+    downloadsOnly()
+    val before = downloadedBook(path = "src1/Before", currentFile = 1, position = 3000, lastPlayedAt = 2000)
+    val after = downloadedBook(path = "src1/After", fileSizes = listOf(30, 40), currentFile = 1, position = 4000, lastPlayedAt = 6000)
+    val repo = MemoryBookRepository(before, after)
+    val ana = SyncScope.Remote("src1", "ana")
+    val luis = SyncScope.Remote("src1", "luis")
+    val anaFiles = mutableListOf<SyncFile>()
+    val luisFiles = mutableListOf<SyncFile>()
+    coEvery { syncStore.write(ana, any(), capture(anaFiles)) } returns Unit
+    coEvery { syncStore.write(luis, any(), capture(luisFiles)) } returns Unit
+
+    folderSync(repo, profile = "ana", sources = listOf(source("src1"))).sync()
+    assertNotNull(anaFiles.single().books[before.key()]?.place)
+
+    folderSync(repo, profile = "luis", sources = listOf(source("src1"))).sync()
+    val exported = luisFiles.single().books
+    assertNull(exported[before.key()]?.place)
+    assertEquals(4000, exported[after.key()]?.place?.position)
   }
 
   private fun downloadsOnly() {

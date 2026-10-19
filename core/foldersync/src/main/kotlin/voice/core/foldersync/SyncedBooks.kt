@@ -20,6 +20,7 @@ internal fun List<Book>.toSyncedBook(
   own: SyncedBook?,
   ownFileExists: Boolean,
   now: Long,
+  placesSince: Long = 0,
 ): SyncedBook {
   val content = played()
   val ownSessions = flatMap { copy ->
@@ -33,7 +34,8 @@ internal fun List<Book>.toSyncedBook(
   }.toMap()
   val deletedNow = (own?.bookmarks.orEmpty().keys - localBookmarks.keys).associateWith { now }
   return SyncedBook(
-    place = content.place(),
+    // progress from before a profile switch belongs to the previous profile
+    place = content.place()?.takeIf { it.playedAt >= placesSince },
     name = content.syncedName(own?.name, ownFileExists, now),
     bookmarks = localBookmarks,
     deletedBookmarks = own?.deletedBookmarks.orEmpty() - localBookmarks.keys + deletedNow,

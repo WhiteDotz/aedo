@@ -74,5 +74,12 @@ internal fun Book.positionFrom(
   )
 }
 
+/** A device whose clock is far ahead must not win every merge: its places are ignored until its time comes. */
+internal fun SyncFile.withoutFuturePlaces(now: Long): SyncFile = copy(
+  books = books.mapValues { (_, book) ->
+    if ((book.place?.playedAt ?: 0L) > now + MAX_FUTURE_SKEW_MS) book.copy(place = null) else book
+  },
+)
+
 private const val SAME_PLACE_MS = 1500
 private const val MAX_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000L

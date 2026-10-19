@@ -15,10 +15,13 @@ import voice.core.data.repo.RemoteSourceRepo
 import voice.core.remote.RemoteCredentials
 import voice.core.remote.webdav.WebDavClient
 import voice.core.remote.webdav.WebDavCredentials
+import voice.core.remote.webdav.WebDavException
+import java.io.IOException
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WebDavSyncStoreTest {
 
@@ -90,11 +93,15 @@ class WebDavSyncStoreTest {
   }
 
   @Test
-  fun `read returns null on 401 and an empty map when the profile has no files yet`() = runTest {
+  fun `read throws when the server rejects or cannot be reached, and gives an empty map when the profile has no files yet`() = runTest {
     serve { MockResponse.Builder().code(401).build() }
-    assertNull(store.read(scope))
+    val rejected = runCatching { store.read(scope) }.exceptionOrNull()
+    assertEquals(401, (rejected as? WebDavException)?.code)
 
     serve { MockResponse.Builder().code(404).build() }
     assertEquals(emptyMap(), store.read(scope))
+
+    server.close()
+    assertTrue(runCatching { store.read(scope) }.exceptionOrNull() is IOException)
   }
 }

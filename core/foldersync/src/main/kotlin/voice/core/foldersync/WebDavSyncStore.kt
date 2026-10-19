@@ -24,11 +24,8 @@ class WebDavSyncStore(
     val entries = try {
       client.list(url, auth)
     } catch (e: WebDavException) {
-      // no collection yet: the first write creates it
-      return if (e.code == 404) emptyMap() else null.also { Logger.w(e, "Can't list $url") }
-    } catch (e: IOException) {
-      Logger.w(e, "Can't list $url")
-      return null
+      // no collection yet: the first write creates it; anything else is the caller's to record as a failed sync
+      if (e.code == 404) return emptyMap() else throw e
     }
     return entries
       .filter { !it.isCollection && it.name.startsWith("sync-") && it.name.endsWith(".json") }
