@@ -43,6 +43,9 @@ public interface RemoteDao {
     relativePath: String,
   ): RemoteBook?
 
+  @Query("SELECT * FROM remote_book WHERE bookId = :bookId LIMIT 1")
+  public suspend fun bookByBookId(bookId: BookId): RemoteBook?
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   public suspend fun putBooks(books: List<RemoteBook>)
 

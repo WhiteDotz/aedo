@@ -21,6 +21,8 @@ internal constructor(private val dao: RemoteDao) : RemoteBookRepo {
     relativePath: String,
   ): RemoteBook? = dao.book(sourceId, relativePath)
 
+  override suspend fun getByBookId(bookId: BookId): RemoteBook? = dao.bookByBookId(bookId)
+
   override suspend fun replaceAll(
     sourceId: String,
     books: List<RemoteBook>,

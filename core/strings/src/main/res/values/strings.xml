@@ -539,4 +539,12 @@
   <string name="settings_remote_sources">Servers and downloads</string>
   <string name="settings_remote_sources_summary">WebDAV servers, downloads, sync status</string>
   <string name="settings_profile">Profile</string>
+  <string name="remote_on_server">On the server</string>
+  <string name="remote_queued">Waiting to download</string>
+  <string name="remote_downloading_status">Downloading %1$d%%</string>
+  <string name="remote_download_failed">Download failed, tap to retry</string>
+  <string name="remote_delete_download">Remove download</string>
+  <string name="sync_took_over">Jumped to chapter %1$d · %2$s%3$s</string>
+  <string name="sync_took_over_from"> (%1$s)</string>
+  <string name="sync_undo">Undo</string>
 </resources>

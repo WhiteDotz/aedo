@@ -39,6 +39,9 @@ import voice.core.data.PlaybackToolbarAction
 import voice.core.data.repo.BookCharacterRepo
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.foldersync.FolderSync
+import voice.core.foldersync.PendingTakeOver
+import voice.core.foldersync.TakenOverPosition
 import voice.core.playback.CurrentBookResolver
 import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
@@ -62,6 +65,7 @@ class BookPlayViewModelTest {
   private val book = book()
   private val currentBookStoreId = MemoryDataStore<BookId?>(book.id)
   private val globalVolumeGainStore = MemoryDataStore<Float?>(null)
+  private val folderSync = mockk<FolderSync>(relaxUnitFun = true) { coEvery { applyPending(any()) } returns null }
   private val sleepTimer = mockk<SleepTimer> {
     val stateFlow = MutableStateFlow<SleepTimerState>(SleepTimerState.Disabled)
     every {
@@ -118,9 +122,48 @@ class BookPlayViewModelTest {
     sleepTimerPreferenceStore = sleepTimerDataStore,
     toolbarActionsStore = MemoryDataStore(PlaybackToolbarAction.DEFAULT),
     globalVolumeGainStore = globalVolumeGainStore,
+    folderSync = folderSync,
     bookId = book.id,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
   )
+
+  @Test
+  fun `opening the player applies a pending take over and emits the snackbar effect`() = scope.runTest {
+    val taken = PendingTakeOver(
+      bookId = book.id,
+      from = TakenOverPosition(book.chapters[0].id, 0, Instant.EPOCH),
+      fromSpeed = 1F,
+      to = TakenOverPosition(book.chapters[1].id, 3000, Instant.ofEpochMilli(2000)),
+      speed = 1F,
+      deviceLabel = "ana · Pixel",
+    )
+    coEvery { folderSync.applyPending(book.id) } returns taken
+    // a fresh model: the init block of the shared one already ran before this stub existed
+    val viewModel = viewModel()
+
+    advanceUntilIdle()
+
+    viewModel.takeOverNotice.value shouldBe TakeOverNotice(taken, chapterNumber = 2)
+    viewModel.takeOverNoticeShown()
+    viewModel.takeOverNotice.value shouldBe null
+  }
+
+  @Test
+  fun `undo from the snackbar calls folderSync undo`() = scope.runTest {
+    val taken = PendingTakeOver(
+      bookId = book.id,
+      from = TakenOverPosition(book.chapters[0].id, 0, Instant.EPOCH),
+      fromSpeed = 1F,
+      to = TakenOverPosition(book.chapters[1].id, 3000, Instant.ofEpochMilli(2000)),
+      speed = 1F,
+      deviceLabel = null,
+    )
+
+    viewModel.undoTakeOver(taken)
+    advanceUntilIdle()
+
+    coVerify { folderSync.undo(taken) }
+  }
 
   @Test
   fun `volume boost sends global mode and restores saved values across books`() = scope.runTest {
@@ -512,6 +555,7 @@ class BookPlayViewModelTest {
       sleepTimerPreferenceStore = sleepTimerDataStore,
       toolbarActionsStore = toolbarActionsStore,
       globalVolumeGainStore = globalVolumeGainStore,
+      folderSync = folderSync,
       bookId = book.id,
       dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
     )

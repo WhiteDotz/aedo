@@ -21,7 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Downloading
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,10 +49,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import voice.core.data.BookId
+import voice.core.data.remote.DownloadState
 import voice.core.ui.ImmutableFile
 import voice.core.ui.sharedBookCover
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
+import voice.features.bookOverview.overview.RemoteItemState
 import voice.features.bookOverview.shelves.LibraryEntryTile
 import voice.features.bookOverview.shelves.LibrarySection
 import voice.features.bookOverview.shelves.LibraryShelfDragState
@@ -258,6 +265,7 @@ internal fun ListBookRow(
 /** Remaining time while listening; the finish date, or plain "Completed", once done. */
 @Composable
 internal fun BookOverviewItemViewState.statusLabel(): String {
+  remote?.let { return it.statusLabel() }
   return when {
     !finished -> remainingTime
     finishedOn != null -> stringResource(StringsR.string.book_finished_on, finishedOn)
@@ -317,5 +325,32 @@ private fun ListBookRowPreviewWithoutProgress() {
     onBookClick = {},
     onBookLongClick = {},
     sharedTransitionScope = null,
+  )
+}
+
+@Composable
+internal fun RemoteItemState.statusLabel(): String = when (state) {
+  DownloadState.NotDownloaded -> stringResource(StringsR.string.remote_on_server)
+  DownloadState.Queued -> stringResource(StringsR.string.remote_queued)
+  DownloadState.Downloading -> stringResource(StringsR.string.remote_downloading_status, ((progress ?: 0f) * 100).toInt())
+  DownloadState.Downloaded -> ""
+  DownloadState.Failed -> stringResource(StringsR.string.remote_download_failed)
+}
+
+/** The cloud badge a server-only book carries on its cover. */
+@Composable
+internal fun RemoteBadge(
+  remote: RemoteItemState,
+  modifier: Modifier = Modifier,
+) {
+  Icon(
+    imageVector = when (remote.state) {
+      DownloadState.Downloading, DownloadState.Queued -> Icons.Outlined.Downloading
+      DownloadState.Failed -> Icons.Outlined.CloudOff
+      else -> Icons.Outlined.CloudDownload
+    },
+    contentDescription = remote.statusLabel(),
+    tint = MaterialTheme.colorScheme.primary,
+    modifier = modifier,
   )
 }

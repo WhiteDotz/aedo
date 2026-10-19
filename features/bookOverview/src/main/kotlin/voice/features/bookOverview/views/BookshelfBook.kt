@@ -79,6 +79,7 @@ internal fun BookshelfBook(
       if (book.finished) {
         CompletedMedal(size = if (compact) 24.dp else 32.dp, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
       }
+      book.remote?.let { RemoteBadge(it, Modifier.align(Alignment.Center).size(if (compact) 24.dp else 32.dp)) }
     }
     Column(detailsModifier) {
       Spacer(Modifier.height(8.dp))
@@ -108,7 +109,14 @@ internal fun BookshelfBook(
         overflow = TextOverflow.Ellipsis,
       )
       Spacer(Modifier.height(6.dp))
-      if (!book.finished && book.progress > 0f) {
+      val downloadProgress = book.remote?.progress
+      if (downloadProgress != null) {
+        LinearProgressIndicator(
+          progress = { downloadProgress },
+          modifier = Modifier.fillMaxWidth().height(2.dp),
+          drawStopIndicator = {},
+        )
+      } else if (!book.finished && book.progress > 0f) {
         LinearProgressIndicator(
           progress = { book.progress },
           modifier = Modifier.fillMaxWidth().height(2.dp),

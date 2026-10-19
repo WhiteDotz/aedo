@@ -1,6 +1,10 @@
 package voice.features.bookOverview.views
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
@@ -69,6 +73,7 @@ import voice.features.bookOverview.overview.BookOverviewCategory
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
 import voice.features.bookOverview.overview.BookOverviewViewState
+import voice.features.bookOverview.overview.isRemoteItem
 import voice.features.bookOverview.search.BookSearchViewState
 import voice.features.bookOverview.series.SeriesDetails
 import voice.features.bookOverview.series.SeriesEditorSheet
@@ -224,6 +229,8 @@ fun BookOverviewScreen(
   }
 
   val scope = rememberCoroutineScope()
+
+  val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
   val snackbar = remember { SnackbarHostState() }
   val resources = LocalResources.current
   LaunchedEffect(shelfViewModel, seriesViewModel, resources) {
@@ -334,12 +341,19 @@ fun BookOverviewScreen(
       },
       onBookClick = { bookId ->
         scrollState.capture(viewState.layoutMode, listState, gridState)
+        // the download runs in the foreground; Android 13+ needs permission to show its notification
+        if (bookId.isRemoteItem() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         bookOverviewViewModel.onBookClick(bookId)
       },
       onBookLongClick = { bookId ->
-        scope.launch {
-          bottomSheetViewModel.bookSelected(bookId)
-          showBottomSheet = true
+        // a cloud card has nothing to edit until it is downloaded
+        if (!bookId.isRemoteItem()) {
+          scope.launch {
+            bottomSheetViewModel.bookSelected(bookId)
+            showBottomSheet = true
+          }
         }
       },
       onBookFolderClick = {
@@ -391,9 +405,11 @@ fun BookOverviewScreen(
           },
           onBookLongClick = { bookId ->
             openSeries = null
-            scope.launch {
-              bottomSheetViewModel.bookSelected(bookId)
-              showBottomSheet = true
+            if (!bookId.isRemoteItem()) {
+              scope.launch {
+                bottomSheetViewModel.bookSelected(bookId)
+                showBottomSheet = true
+              }
             }
           },
         )

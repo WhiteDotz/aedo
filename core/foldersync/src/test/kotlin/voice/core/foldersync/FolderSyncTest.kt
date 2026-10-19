@@ -20,6 +20,7 @@ import voice.core.common.DispatcherProvider
 import voice.core.data.Book
 import voice.core.data.BookId
 import voice.core.data.ListeningEventType
+import voice.core.data.ListeningSession
 import voice.core.data.folders.AudiobookFolders
 import voice.core.data.folders.DocumentFileWithUri
 import voice.core.data.folders.FolderType
@@ -324,6 +325,33 @@ class FolderSyncTest {
   }
 
   @Test
+  fun `a listening session that ends after the position was synced triggers another sync`() = scope.runTest {
+    val book = book(currentFile = 1, position = 3000, lastPlayedAt = 2000)
+    val sessions = MutableStateFlow<List<ListeningSession>>(emptyList())
+    val folderSync = folderSync(MemoryBookRepository(book), sessions = sessions)
+    folderSync.start()
+    advanceTimeBy(4.seconds)
+    val writtenBefore = written.size
+
+    sessions.value = listOf(
+      ListeningSession(
+        id = 7,
+        bookId = book.id,
+        chapterId = book.chapters[1].id,
+        startedAt = Instant.ofEpochMilli(1000),
+        endedAt = Instant.ofEpochMilli(2000),
+        durationMs = 1000,
+        startPositionMs = 2000,
+        endPositionMs = 3000,
+      ),
+    )
+    advanceTimeBy(4.seconds)
+
+    assertEquals(writtenBefore + 1, written.size)
+    assertEquals(1, written.last().books.getValue(book.key()).sessions.size)
+  }
+
+  @Test
   fun `nothing is written when nothing changed`() = scope.runTest {
     val book = book(lastPlayedAt = 2000)
     val folderSync = folderSync(MemoryBookRepository(book))
@@ -475,6 +503,7 @@ class FolderSyncTest {
     bookmarkRepo: BookmarkRepo = MemoryBookmarkRepo(),
     profile: String? = null,
     sources: List<RemoteSource> = emptyList(),
+    sessions: MutableStateFlow<List<ListeningSession>> = MutableStateFlow(emptyList()),
   ): FolderSync {
     val dispatcher = StandardTestDispatcher(testScheduler)
     val remoteSources = mockk<RemoteSourceRepo> {
@@ -491,7 +520,7 @@ class FolderSyncTest {
       playStateManager = playStateManager,
       mediaScanTrigger = mediaScanTrigger,
       remoteSources = remoteSources,
-      listeningSessionRepo = mockk { every { allSessions() } returns flowOf(emptyList()) },
+      listeningSessionRepo = mockk { every { allSessions() } returns sessions },
       currentBookStore = currentBookStore,
       profileStore = MemoryDataStore(profile),
       deviceLabelStore = MemoryDataStore("Pixel"),

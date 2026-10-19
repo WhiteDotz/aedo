@@ -12,6 +12,9 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -35,6 +38,8 @@ import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.GlobalVolumeGainStore
 import voice.core.data.store.PlaybackToolbarActionsStore
 import voice.core.data.store.SleepTimerPreferenceStore
+import voice.core.foldersync.FolderSync
+import voice.core.foldersync.PendingTakeOver
 import voice.core.logging.api.Logger
 import voice.core.playback.CurrentBookResolver
 import voice.core.playback.PlayerController
@@ -78,12 +83,18 @@ class BookPlayViewModel(
   private val toolbarActionsStore: DataStore<Set<PlaybackToolbarAction>>,
   @GlobalVolumeGainStore
   private val globalVolumeGainStore: DataStore<Float?>,
+  private val folderSync: FolderSync,
   @Assisted
   private val bookId: BookId,
 ) : RetainedViewModel(MainScope(dispatcherProvider)) {
 
   private val _viewEffects = MutableSharedFlow<BookPlayViewEffect>(extraBufferCapacity = 1)
   internal val viewEffects: Flow<BookPlayViewEffect> get() = _viewEffects
+
+  private val _takeOverNotice = MutableStateFlow<TakeOverNotice?>(null)
+
+  /** A jump to another device's place that the screen still has to announce (state, not an effect: it can happen during init). */
+  internal val takeOverNotice: StateFlow<TakeOverNotice?> = _takeOverNotice.asStateFlow()
 
   private val _dialogState = mutableStateOf<BookPlayDialogViewState?>(null)
   internal val dialogState: State<BookPlayDialogViewState?> get() = _dialogState
@@ -92,7 +103,23 @@ class BookPlayViewModel(
     scope.launch {
       player.pauseIfCurrentBookDifferentFrom(bookId)
       currentBookStoreId.updateData { bookId }
+      applyPendingTakeOver()
     }
+  }
+
+  /** A place another device reached while this book sat paused here is applied now, with a notice and undo. */
+  private suspend fun applyPendingTakeOver() {
+    val taken = folderSync.applyPending(bookId) ?: return
+    val chapterNumber = bookRepository.get(bookId)?.chapters?.indexOfFirst { it.id == taken.to.chapterId }?.plus(1) ?: 1
+    _takeOverNotice.value = TakeOverNotice(taken, chapterNumber = chapterNumber.coerceAtLeast(1))
+  }
+
+  fun takeOverNoticeShown() {
+    _takeOverNotice.value = null
+  }
+
+  fun undoTakeOver(taken: PendingTakeOver) {
+    scope.launch { folderSync.undo(taken) }
   }
 
   @Composable
@@ -287,6 +314,7 @@ class BookPlayViewModel(
       val (playingId, isPlaying) = snapshot
       val willPlay = !(playingId == bookId && isPlaying)
       if (willPlay) {
+        applyPendingTakeOver()
         if (batteryOptimization.shouldRequest()) {
           _viewEffects.tryEmit(BookPlayViewEffect.RequestIgnoreBatteryOptimization)
           batteryOptimization.onBatteryOptimizationsRequested()
@@ -467,3 +495,9 @@ private fun SleepTimerState.toViewState(): BookPlayViewState.SleepTimerViewState
   is SleepTimerState.Enabled.WithDuration -> BookPlayViewState.SleepTimerViewState.Enabled.WithDuration(this.leftDuration)
   is SleepTimerState.Enabled.WithEndOfChapter -> BookPlayViewState.SleepTimerViewState.Enabled.WithEndOfChapter(this.chaptersRemaining)
 }
+
+/** Another device listened further; the book just jumped there and the listener can undo it. */
+data class TakeOverNotice(
+  val taken: PendingTakeOver,
+  val chapterNumber: Int,
+)

@@ -75,6 +75,9 @@ class BookOverviewViewModelTest {
       folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
       experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(true),
       organisationRepo = mockk { every { flow() } returns MutableStateFlow(voice.core.data.LibraryOrganisation()) },
+      remoteBookRepo = mockk { every { flow() } returns MutableStateFlow(emptyList()) },
+      downloadScheduler = mockk(),
+      downloadProgress = mockk { every { flow() } returns kotlinx.coroutines.flow.flowOf(emptyMap()) },
     )
 
     backgroundScope.launchMolecule(RecompositionMode.Immediate) {

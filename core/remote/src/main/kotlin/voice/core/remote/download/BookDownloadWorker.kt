@@ -97,7 +97,14 @@ public class BookDownloadWorker(
         val now = System.currentTimeMillis()
         if (now - lastShown > PROGRESS_INTERVAL_MS) {
           lastShown = now
-          setProgressAsync(workDataOf(KEY_BYTES to done + bytes, KEY_TOTAL to total))
+          setProgressAsync(
+            workDataOf(
+              KEY_SOURCE to book.sourceId,
+              KEY_PATH to book.relativePath,
+              KEY_BYTES to done + bytes,
+              KEY_TOTAL to total,
+            ),
+          )
         }
       }
       done += file.sizeBytes
@@ -118,12 +125,10 @@ public class BookDownloadWorker(
     ): Data = workDataOf(KEY_SOURCE to sourceId, KEY_PATH to relativePath)
 
     /** Reads the progress a running worker published, if it has. */
-    public fun progress(
-      sourceId: String,
-      relativePath: String,
-      data: Data,
-    ): DownloadProgress? {
+    public fun progress(data: Data): DownloadProgress? {
       if (!data.hasKeyWithValueOfType(KEY_TOTAL, Long::class.java)) return null
+      val sourceId = data.getString(KEY_SOURCE) ?: return null
+      val relativePath = data.getString(KEY_PATH) ?: return null
       return DownloadProgress(sourceId, relativePath, bytes = data.getLong(KEY_BYTES, 0), total = data.getLong(KEY_TOTAL, 0))
     }
   }

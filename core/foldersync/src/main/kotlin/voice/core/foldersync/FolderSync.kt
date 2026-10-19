@@ -111,6 +111,8 @@ public class FolderSync internal constructor(
         mediaScanTrigger.scannerActive,
         remoteSources.flow(),
         profileStore.data,
+        // a session is written right after the pause that changed the position; without this it waits for the next change
+        listeningSessionRepo.allSessions(),
       ),
     ) { }
       .debounce(3.seconds)

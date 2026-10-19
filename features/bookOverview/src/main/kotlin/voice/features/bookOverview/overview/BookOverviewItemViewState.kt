@@ -28,6 +28,8 @@ data class BookOverviewItemViewState(
   val seriesPart: String? = null,
   val importedSeries: String? = null,
   val addedAt: Long = 0L,
+  /** Set for a book that is only on a server; the card downloads instead of playing. */
+  val remote: RemoteItemState? = null,
 )
 
 /**

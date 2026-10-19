@@ -193,4 +193,12 @@
   <string name="settings_remote_sources">Servidores y descargas</string>
   <string name="settings_remote_sources_summary">Servidores WebDAV, descargas, estado de la sincronización</string>
   <string name="settings_profile">Perfil</string>
+  <string name="remote_on_server">En el servidor</string>
+  <string name="remote_queued">Esperando para descargar</string>
+  <string name="remote_downloading_status">Descargando %1$d%%</string>
+  <string name="remote_download_failed">Falló la descarga, toca para reintentar</string>
+  <string name="remote_delete_download">Borrar descarga</string>
+  <string name="sync_took_over">Saltaste a Cap. %1$d · %2$s%3$s</string>
+  <string name="sync_took_over_from"> (%1$s)</string>
+  <string name="sync_undo">Deshacer</string>
 </resources>

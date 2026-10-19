@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -250,6 +251,7 @@ internal fun GridBook(
               .padding(6.dp),
           )
         }
+        book.remote?.let { RemoteBadge(it, Modifier.align(Alignment.Center).size(40.dp)) }
       }
 
       Spacer(Modifier.height(4.dp))
@@ -285,7 +287,13 @@ internal fun GridBook(
       }
 
       Spacer(Modifier.height(8.dp))
-      if (!book.finished && book.progress > 0.05f) {
+      val downloadProgress = book.remote?.progress
+      if (downloadProgress != null) {
+        LinearProgressIndicator(
+          progress = { downloadProgress },
+          modifier = Modifier.height(4.dp),
+        )
+      } else if (!book.finished && book.progress > 0.05f) {
         LinearProgressIndicator(
           progress = { book.progress },
           modifier = Modifier.height(4.dp),

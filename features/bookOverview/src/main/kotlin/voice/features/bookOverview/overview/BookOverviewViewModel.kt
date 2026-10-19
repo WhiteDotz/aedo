@@ -27,10 +27,12 @@ import voice.core.data.Book
 import voice.core.data.BookId
 import voice.core.data.GridMode
 import voice.core.data.ListeningSessionEndReason
+import voice.core.data.remote.DownloadState
 import voice.core.data.repo.BookContentRepo
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.LibraryOrganisationRepo
 import voice.core.data.repo.ListeningSessionRepo
+import voice.core.data.repo.RemoteBookRepo
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
 import voice.core.data.store.BooksPerRowStore
 import voice.core.data.store.CurrentBookStore
@@ -42,6 +44,8 @@ import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
 import voice.core.playback.overlay
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.remote.download.DownloadProgressObserver
+import voice.core.remote.download.DownloadScheduler
 import voice.core.scanner.DeviceHasStoragePermissionBug
 import voice.core.scanner.MediaScanTrigger
 import voice.core.search.BookSearch
@@ -76,6 +80,9 @@ class BookOverviewViewModel(
   @ExperimentalPlaybackPersistenceQualifier
   private val experimentalPlaybackPersistenceFeatureFlag: FeatureFlag<Boolean>,
   private val organisationRepo: LibraryOrganisationRepo,
+  private val remoteBookRepo: RemoteBookRepo,
+  private val downloadScheduler: DownloadScheduler,
+  private val downloadProgress: DownloadProgressObserver,
 ) : RetainedViewModel() {
   private var searchActive by mutableStateOf(false)
   private var query by mutableStateOf("")
@@ -110,9 +117,16 @@ class BookOverviewViewModel(
       .collectAsState(initial = null).value
     val booksPerRow = remember { booksPerRowStore.data }.collectAsState(initial = null).value?.coerceIn(2, 3)
     val organisation = remember { organisationRepo.flow() }.collectAsState(initial = null).value
+    val remoteBooks = remember { remoteBookRepo.flow() }.collectAsState(initial = emptyList()).value
+    val progress = remember { downloadProgress.flow() }.collectAsState(initial = emptyMap()).value
     // Show the saved layout on the first populated frame, without a two-to-three-column shuffle.
     if (gridMode == null || books == null || booksPerRow == null || organisation == null) return BookOverviewViewState.Loading
-    val noBooks = !scannerActive && books.isEmpty()
+    val noBooks = !scannerActive && books.isEmpty() && remoteBooks.isEmpty()
+    // what the server has and this phone doesn't: cloud cards among the books not started
+    val cloudItems = remoteBooks
+      .filter { it.state != DownloadState.Downloaded }
+      .sortedBy { it.displayName.lowercase() }
+      .map { remote -> remote.toItemViewState(progress[remote.sourceId to remote.relativePath]?.fraction) }
 
     val layoutMode = when (gridMode) {
       GridMode.LIST -> BookOverviewLayoutMode.List
@@ -151,6 +165,14 @@ class BookOverviewViewModel(
                 )
               }
             }
+        }
+        .let { byCategory ->
+          if (cloudItems.isEmpty()) {
+            byCategory
+          } else {
+            val cloud = cloudItems.associate { item -> item.id to key(item.id) { rememberUpdatedState(item) } }
+            byCategory + (BookOverviewCategory.NOT_STARTED to byCategory[BookOverviewCategory.NOT_STARTED].orEmpty() + cloud)
+          }
         }
         .toSortedMap(),
       playButtonState = if (playState == PlayStateManager.PlayState.Playing) {
@@ -231,7 +253,20 @@ class BookOverviewViewModel(
   }
 
   fun onBookClick(id: BookId) {
-    navigator.goTo(Destination.Playback(id))
+    val remote = id.remoteItemKey()
+    if (remote == null) {
+      navigator.goTo(Destination.Playback(id))
+      return
+    }
+    scope.launch {
+      val (sourceId, relativePath) = remote
+      val book = remoteBookRepo.get(sourceId, relativePath) ?: return@launch
+      when (book.state) {
+        DownloadState.NotDownloaded, DownloadState.Failed -> downloadScheduler.enqueue(sourceId, relativePath)
+        DownloadState.Queued, DownloadState.Downloading -> downloadScheduler.cancel(sourceId, relativePath)
+        DownloadState.Downloaded -> book.bookId?.let { navigator.goTo(Destination.Playback(it)) }
+      }
+    }
   }
 
   fun onBookFolderClick() {

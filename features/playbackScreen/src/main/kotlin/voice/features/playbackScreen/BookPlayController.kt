@@ -13,9 +13,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -25,6 +28,7 @@ import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import voice.core.common.rootGraphAs
 import voice.core.data.BookId
+import voice.core.ui.formatTime
 import voice.features.playbackScreen.view.BookPlayView
 import voice.features.playbackScreen.view.PlaybackToolbarDialog
 import voice.features.sleepTimer.SleepTimerDialog
@@ -50,6 +54,8 @@ fun BookPlayScreen(
   val bookmarkAddedMessage = stringResource(StringsR.string.bookmark_added)
   val batteryOptimizationMessage = stringResource(StringsR.string.battery_optimization_rationale)
   val batteryOptimizationAction = stringResource(StringsR.string.battery_optimization_action)
+  val undoLabel = stringResource(StringsR.string.sync_undo)
+  val context = LocalContext.current
   LaunchedEffect(viewModel) {
     viewModel.viewEffects.collect { viewEffect ->
       when (viewEffect) {
@@ -68,6 +74,20 @@ fun BookPlayScreen(
         }
       }
     }
+  }
+  val takeOver by viewModel.takeOverNotice.collectAsState()
+  LaunchedEffect(takeOver) {
+    val notice = takeOver ?: return@LaunchedEffect
+    val from = notice.taken.deviceLabel?.let { context.getString(StringsR.string.sync_took_over_from, it) }.orEmpty()
+    val message = context.getString(
+      StringsR.string.sync_took_over,
+      notice.chapterNumber,
+      formatTime(notice.taken.to.positionInChapter),
+      from,
+    )
+    viewModel.takeOverNoticeShown()
+    val result = snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Long, actionLabel = undoLabel)
+    if (result == SnackbarResult.ActionPerformed) viewModel.undoTakeOver(notice.taken)
   }
   BookPlayView(
     bookId = bookId,

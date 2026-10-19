@@ -14,6 +14,9 @@ public interface RemoteBookRepo {
     relativePath: String,
   ): RemoteBook?
 
+  /** The remote book a downloaded library book came from, if any. */
+  public suspend fun getByBookId(bookId: BookId): RemoteBook?
+
   /**
    * What the server lists now. Books already known keep their [RemoteBook.state] and [RemoteBook.bookId];
    * books gone from the server are dropped unless they are downloaded.
