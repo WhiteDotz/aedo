@@ -13,8 +13,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.platform.LocalConfiguration
@@ -75,20 +73,22 @@ fun BookPlayScreen(
       }
     }
   }
-  val takeOver by viewModel.takeOverNotice.collectAsState()
-  LaunchedEffect(takeOver) {
-    val notice = takeOver ?: return@LaunchedEffect
-    val from = notice.taken.deviceLabel?.let { context.getString(StringsR.string.sync_took_over_from, it) }.orEmpty()
-    val message = context.getString(
-      StringsR.string.sync_took_over,
-      notice.chapterNumber,
-      formatTime(notice.taken.to.positionInChapter),
-      from,
-    )
-    viewModel.takeOverNoticeShown()
-    val result = snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Long, actionLabel = undoLabel)
-    if (result == SnackbarResult.ActionPerformed) viewModel.undoTakeOver(notice.taken)
-  }
+  TakeOverSnackbarEffect(
+    notices = viewModel.takeOverNotice,
+    snackbarHostState = snackbarHostState,
+    message = { notice ->
+      val from = notice.taken.deviceLabel?.let { context.getString(StringsR.string.sync_took_over_from, it) }.orEmpty()
+      context.getString(
+        StringsR.string.sync_took_over,
+        notice.chapterNumber,
+        formatTime(notice.taken.to.positionInChapter),
+        from,
+      )
+    },
+    undoLabel = undoLabel,
+    onConsume = viewModel::takeOverNoticeShown,
+    onUndo = viewModel::undoTakeOver,
+  )
   BookPlayView(
     bookId = bookId,
     sharedTransitionScope = sharedTransitionScope,
