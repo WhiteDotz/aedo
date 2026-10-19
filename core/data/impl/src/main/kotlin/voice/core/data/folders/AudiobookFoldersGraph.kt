@@ -40,6 +40,13 @@ public interface AudiobookFoldersGraph {
   private fun authorAudiobookFolders(factory: VoiceDataStoreFactory): DataStore<Set<Uri>> {
     return factory.createUriSet("AuthorAudiobookFolders")
   }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @DownloadsAudiobookFoldersStore
+  private fun downloadsAudiobookFolders(factory: VoiceDataStoreFactory): DataStore<Set<Uri>> {
+    return factory.createUriSet("DownloadsAudiobookFolders")
+  }
 }
 
 private fun VoiceDataStoreFactory.createUriSet(name: String): DataStore<Set<Uri>> = create(

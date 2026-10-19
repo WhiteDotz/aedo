@@ -98,4 +98,31 @@ class FolderMembershipTest {
       folderType = FolderType.Root,
     ) shouldBe true
   }
+
+  @Test
+  fun `Downloads - a file book is under its downloads folder`() {
+    FolderMembership.isBookUnderFolder(
+      bookUri = "file:///x/library/src1/El%20t%C3%BAnel".toUri(),
+      folderUri = "file:///x/library".toUri(),
+      folderType = FolderType.Downloads,
+    ) shouldBe true
+  }
+
+  @Test
+  fun `Downloads - a sibling folder sharing a string prefix is NOT under the folder`() {
+    FolderMembership.isBookUnderFolder(
+      bookUri = "file:///x/libraryArchive/a".toUri(),
+      folderUri = "file:///x/library".toUri(),
+      folderType = FolderType.Downloads,
+    ) shouldBe false
+  }
+
+  @Test
+  fun `Downloads - a single downloaded file directly in the folder is under it`() {
+    FolderMembership.isBookUnderFolder(
+      bookUri = "file:///x/library/src1/Suelto.mp3".toUri(),
+      folderUri = "file:///x/library".toUri(),
+      folderType = FolderType.Downloads,
+    ) shouldBe true
+  }
 }

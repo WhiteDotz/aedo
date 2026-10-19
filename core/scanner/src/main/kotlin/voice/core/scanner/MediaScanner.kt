@@ -40,6 +40,14 @@ internal class MediaScanner(
             file.children
           }
         }
+        FolderType.Downloads -> {
+          // <root>/<source>/<book folder | single file>
+          files.flatMap { root ->
+            root.children.flatMap { source ->
+              if (source.isFile) listOf(source) else source.children
+            }
+          }
+        }
         FolderType.Author -> {
           files.flatMap { folder ->
             folder.children.flatMap { author ->

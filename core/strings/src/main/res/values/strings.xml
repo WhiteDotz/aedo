@@ -493,4 +493,5 @@
     <string name="library_series_saved">Series saved</string>
     <string name="library_series_ungrouped">Books ungrouped</string>
   <string name="listening_log_event_other_device">Position taken over from another device</string>
+  <string name="folder_mode_downloads">Downloads</string>
 </resources>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.net.toFile
 import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.AppScope
@@ -18,6 +19,7 @@ import voice.core.data.BookId
 import voice.core.data.repo.BookContentRepo
 import voice.core.documentfile.CachedDocumentFile
 import voice.core.documentfile.CachedDocumentFileFactory
+import voice.core.documentfile.FileBasedDocumentFile
 import voice.core.logging.api.Logger
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -32,6 +34,8 @@ internal constructor(
   private val singleFileAudiobookFoldersStore: DataStore<Set<@JvmSuppressWildcards Uri>>,
   @AuthorAudiobookFoldersStore
   private val authorAudiobookFoldersStore: DataStore<Set<@JvmSuppressWildcards Uri>>,
+  @DownloadsAudiobookFoldersStore
+  private val downloadsAudiobookFoldersStore: DataStore<Set<@JvmSuppressWildcards Uri>>,
   private val context: Context,
   private val cachedDocumentFileFactory: CachedDocumentFileFactory,
   private val persistedUriPermissions: PersistedUriPermissions,
@@ -47,7 +51,8 @@ internal constructor(
           val persistedUris = persistedUriPermissions.persistedUris()
           val documentFiles = uris
             .filter {
-              it in persistedUris
+              // a file:// folder is the app's own storage, no SAF grant to check
+              it.isFileUri() || it in persistedUris
             }
             .map { uri ->
               DocumentFileWithUri(
@@ -65,18 +70,20 @@ internal constructor(
     val flows = FolderType.entries.map { folderType ->
       dataStore(folderType).data.map { uris ->
         val persistedUris = persistedUriPermissions.persistedUris()
-        folderType to uris.filter { it !in persistedUris }
+        folderType to uris.filter { !it.isFileUri() && it !in persistedUris }
       }
     }
     return combine(flows) { it.toMap() }
   }
 
   private fun Uri.toDocumentFile(folderType: FolderType): CachedDocumentFile {
+    if (isFileUri()) return FileBasedDocumentFile(toFile())
     val uri = when (folderType) {
       FolderType.SingleFile -> this
       FolderType.SingleFolder,
       FolderType.Root,
       FolderType.Author,
+      FolderType.Downloads,
       -> {
         DocumentsContract.buildDocumentUriUsingTree(
           this,
@@ -91,6 +98,10 @@ internal constructor(
     uri: Uri,
     type: FolderType,
   ) {
+    if (uri.isFileUri()) {
+      scope.launch { dataStore(type).updateData { it + uri } }
+      return
+    }
     try {
       context.contentResolver.takePersistableUriPermission(
         uri,
@@ -110,13 +121,15 @@ internal constructor(
     uri: Uri,
     folderType: FolderType,
   ) {
-    try {
-      context.contentResolver.releasePersistableUriPermission(
-        uri,
-        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-      )
-    } catch (_: SecurityException) {
-      Logger.w("Could not release uri permission for $uri")
+    if (!uri.isFileUri()) {
+      try {
+        context.contentResolver.releasePersistableUriPermission(
+          uri,
+          Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+      } catch (_: SecurityException) {
+        Logger.w("Could not release uri permission for $uri")
+      }
     }
     scope.launch {
       dataStore(folderType).updateData { folders ->
@@ -145,6 +158,7 @@ internal constructor(
       FolderType.SingleFolder -> singleFolderAudiobookFoldersStore
       FolderType.Root -> rootAudioBookFoldersStore
       FolderType.Author -> authorAudiobookFoldersStore
+      FolderType.Downloads -> downloadsAudiobookFoldersStore
     }
   }
 
@@ -167,3 +181,5 @@ internal constructor(
     }
   }
 }
+
+private fun Uri.isFileUri(): Boolean = scheme == "file"

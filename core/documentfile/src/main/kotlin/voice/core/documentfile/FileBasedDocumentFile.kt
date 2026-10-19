@@ -7,7 +7,12 @@ import java.io.File
 
 data class FileBasedDocumentFile(private val file: File) : CachedDocumentFile {
 
-  override val children: List<CachedDocumentFile> get() = file.listFiles()?.map { FileBasedDocumentFile(it) } ?: emptyList()
+  // hidden entries (sync sidecars, partial downloads' folders) are not books, like the SAF path skips them
+  override val children: List<CachedDocumentFile>
+    get() = file.listFiles()
+      ?.filterNot { it.name.startsWith(".") }
+      ?.map { FileBasedDocumentFile(it) }
+      ?: emptyList()
   override val name: String? get() = file.name
   override val isDirectory: Boolean get() = file.isDirectory
   override val isFile: Boolean get() = file.isFile

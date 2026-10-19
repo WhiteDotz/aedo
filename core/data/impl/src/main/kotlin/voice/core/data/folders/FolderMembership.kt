@@ -20,6 +20,13 @@ internal object FolderMembership {
     folderUri: Uri,
     folderType: FolderType,
   ): Boolean {
+    if (folderUri.scheme == "file" || bookUri.scheme == "file") {
+      // the app's own download root: plain path ancestry, '/'-bounded like the SAF case below
+      if (folderUri.scheme != bookUri.scheme) return false
+      val folderPath = folderUri.path.orEmpty().trimEnd('/')
+      val bookPath = bookUri.path.orEmpty()
+      return bookPath == folderPath || bookPath.startsWith("$folderPath/")
+    }
     if (DeviceRelativePath.authority(bookUri) != DeviceRelativePath.authority(folderUri)) return false
     val bookDocId = DeviceRelativePath.documentId(bookUri)
     return when (folderType) {
@@ -28,7 +35,7 @@ internal object FolderMembership {
       // The configured folder IS the book root; the scanner passes it straight through.
       FolderType.SingleFolder -> bookDocId == DocumentsContract.getTreeDocumentId(folderUri)
       // Books are path-descendants of the tree (a direct child for Root; a child or grandchild for Author).
-      FolderType.Root, FolderType.Author -> {
+      FolderType.Root, FolderType.Author, FolderType.Downloads -> {
         val treeDocId = DocumentsContract.getTreeDocumentId(folderUri)
         // '/'-boundary check so "primary:Books" does not falsely match "primary:BooksArchive".
         bookDocId == treeDocId || bookDocId.startsWith("$treeDocId/")

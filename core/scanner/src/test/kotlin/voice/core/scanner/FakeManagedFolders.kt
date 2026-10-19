@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.core.net.toFile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import voice.core.data.BookId
 import voice.core.data.folders.AudiobookFolders
@@ -44,6 +45,8 @@ internal class FakeManagedFolders : AudiobookFolders {
     }
   }
 
+  override fun withoutAccess(): Flow<Map<FolderType, List<Uri>>> = flowOf(emptyMap())
+
   override fun add(
     uri: Uri,
     type: FolderType,
@@ -69,7 +72,7 @@ internal class FakeManagedFolders : AudiobookFolders {
           FolderType.SingleFile, FolderType.SingleFolder -> bookFile == folderFile
           // File-ancestry walk rather than String.startsWith so the comparison is OS-separator-agnostic
           // (Windows uses '\\'); this is the equivalent of the production "book is under this folder" test.
-          FolderType.Root, FolderType.Author -> bookFile == folderFile || bookFile.isUnder(folderFile)
+          FolderType.Root, FolderType.Author, FolderType.Downloads -> bookFile == folderFile || bookFile.isUnder(folderFile)
         }
       }
     }

@@ -489,6 +489,40 @@ class MediaScannerTest {
     }
   }
 
+  @Test
+  fun downloadsFolderBooksAreScannedAndHiddenDirsSkipped() = test {
+    val library = folder("library")
+    val bookA = File(library, "src1/Libro A")
+    val chapterA = audioFile(bookA, "01.mp3")
+    val single = audioFile(File(library, "src1"), "Suelto.mp3")
+    val hidden = File(library, ".sync")
+    audioFile(hidden, "01.mp3")
+
+    scan(FolderType.Downloads, library)
+
+    assertBookContents(
+      BookContentView(id = bookA, chapters = listOf(chapterA)),
+      BookContentView(id = single, chapters = listOf(single)),
+    )
+  }
+
+  @Test
+  fun downloadsBookGoneIsDeactivatedButKept() = test {
+    val library = folder("library")
+    val bookA = File(library, "src1/A")
+    val chapterA = audioFile(bookA, "01.mp3")
+    val bookB = File(library, "src1/B")
+    audioFile(bookB, "01.mp3")
+
+    scan(FolderType.Downloads, library)
+    bookA.deleteRecursively()
+    scan(FolderType.Downloads, library)
+
+    val a = bookContentRepo.all().single { it.id == BookId(bookA.toUri()) }
+    a.isActive shouldBe false
+    chapterA.exists() shouldBe false
+  }
+
   private class TestEnvironment : Closeable {
 
     private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDb::class.java)
