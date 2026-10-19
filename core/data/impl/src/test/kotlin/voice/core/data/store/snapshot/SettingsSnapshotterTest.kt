@@ -10,6 +10,7 @@ import org.junit.Test
 import voice.core.data.GridMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.PlaybackToolbarAction
+import voice.core.data.ThemeMode
 import voice.core.data.repo.internals.MemoryDataStore
 import voice.core.data.sleeptimer.SleepTimerPreference
 import kotlin.time.Duration.Companion.seconds
@@ -23,6 +24,7 @@ class SettingsSnapshotterTest {
 
   private class Stores {
     val darkTheme = MemoryDataStore(false)
+    val themeMode = MemoryDataStore(ThemeMode.SYSTEM)
     val autoRewind = MemoryDataStore(2)
     val seekTime = MemoryDataStore(20)
     val fadeOut = MemoryDataStore(10.seconds)
@@ -38,6 +40,7 @@ class SettingsSnapshotterTest {
 
     fun snapshotter() = SettingsSnapshotter(
       darkTheme = darkTheme,
+      themeMode = themeMode,
       autoRewind = autoRewind,
       seekTime = seekTime,
       fadeOut = fadeOut,
@@ -58,6 +61,7 @@ class SettingsSnapshotterTest {
   fun `captured settings survive apply onto fresh default stores`() = runTest {
     val source = Stores()
     source.darkTheme.updateData { true }
+    source.themeMode.updateData { ThemeMode.BLACK }
     source.seekTime.updateData { 45 }
     source.gridMode.updateData { GridMode.GRID }
     source.booksPerRow.updateData { 3 }
@@ -71,6 +75,7 @@ class SettingsSnapshotterTest {
     target.snapshotter().apply(captured)
 
     target.darkTheme.data.first() shouldBe true
+    target.themeMode.data.first() shouldBe ThemeMode.BLACK
     target.seekTime.data.first() shouldBe 45
     target.gridMode.data.first() shouldBe GridMode.GRID
     target.booksPerRow.data.first() shouldBe 3
@@ -99,6 +104,14 @@ class SettingsSnapshotterTest {
       target.snapshotter().apply(source.snapshotter().capture())
       target.gridMode.data.first() shouldBe mode
     }
+  }
+
+  @Test
+  fun `a snapshot from before the theme selector keeps the system theme`() = runTest {
+    val target = Stores()
+    target.snapshotter().apply(mapOf("darkTheme" to "true"))
+
+    target.themeMode.data.first() shouldBe ThemeMode.SYSTEM
   }
 
   @Test

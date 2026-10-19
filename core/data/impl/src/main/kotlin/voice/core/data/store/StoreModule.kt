@@ -20,6 +20,7 @@ import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.OpenSessionCheckpoint
 import voice.core.data.PlaybackToolbarAction
+import voice.core.data.ThemeMode
 import voice.core.data.sleeptimer.SleepTimerPreference
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -34,6 +35,13 @@ public interface StoreModule {
       "${context.packageName}_preferences",
       Context.MODE_PRIVATE,
     )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @ThemeModeStore
+  private fun themeMode(factory: VoiceDataStoreFactory): DataStore<ThemeMode> {
+    return factory.create(ThemeMode.serializer(), ThemeMode.SYSTEM, "themeMode")
   }
 
   @Provides

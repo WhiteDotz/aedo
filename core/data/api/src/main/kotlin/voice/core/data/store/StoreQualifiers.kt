@@ -27,6 +27,9 @@ public annotation class BooksPerRowStore
 public annotation class DarkThemeStore
 
 @Qualifier
+public annotation class ThemeModeStore
+
+@Qualifier
 public annotation class FadeOutStore
 
 @Qualifier
