@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import voice.core.common.rootGraphAs
@@ -198,7 +199,7 @@ private fun RemoteSourceItem.statusText(): String {
 
 @Composable
 private fun RefreshResult.text(): String = when (this) {
-  is RefreshResult.Ok -> stringResource(StringsR.string.remote_refresh_result_ok, books)
+  is RefreshResult.Ok -> pluralStringResource(StringsR.plurals.remote_refresh_result_ok, books, books)
   RefreshResult.Unauthorized -> stringResource(StringsR.string.remote_probe_unauthorized)
   is RefreshResult.Unreachable -> stringResource(StringsR.string.remote_probe_unreachable, message)
 }

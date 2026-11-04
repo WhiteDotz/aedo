@@ -1,6 +1,7 @@
 package voice.features.settings.views.sleeptimer
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import voice.core.ui.VoiceTheme
@@ -86,7 +88,11 @@ internal fun SleepTimerCard(
       color = MaterialTheme.colorScheme.outlineVariant,
     )
     ListItem(
-      modifier = Modifier.clickable { listener.setSleepTimerAutoReset(!autoResetEnabled) },
+      modifier = Modifier.toggleable(
+        value = autoResetEnabled,
+        role = Role.Switch,
+        onValueChange = listener::setSleepTimerAutoReset,
+      ),
       colors = ListItemDefaults.colors(containerColor = Color.Transparent),
       headlineContent = {
         Text(text = stringResource(StringsR.string.pref_sleep_timer_auto_reset))
@@ -101,7 +107,7 @@ internal fun SleepTimerCard(
           }
           Switch(
             checked = autoResetEnabled,
-            onCheckedChange = listener::setSleepTimerAutoReset,
+            onCheckedChange = null,
           )
         }
       },

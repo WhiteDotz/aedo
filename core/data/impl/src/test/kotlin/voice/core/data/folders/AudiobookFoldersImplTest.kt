@@ -21,7 +21,7 @@ class AudiobookFoldersImplTest {
   private val granted = "content://com.android.externalstorage.documents/tree/primary%3ALibros".toUri()
   private val revoked = "content://com.android.externalstorage.documents/tree/primary%3AViejos".toUri()
 
-  private val downloads = "file:///data/user/0/mx.whitedot.audiolibros/files/library".toUri()
+  private val downloads = "file:///data/user/0/mx.whitedot.aedo/files/library".toUri()
 
   private val folders = AudiobookFoldersImpl(
     rootAudioBookFoldersStore = MemoryDataStore(setOf(granted, revoked)),

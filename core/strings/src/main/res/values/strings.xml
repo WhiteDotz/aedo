@@ -180,7 +180,7 @@
     <string name="edit_book_choose_cover">Choose image</string>
     <string name="edit_book_embedded_cover">Use embedded cover</string>
     <string name="edit_book_no_embedded_cover">No embedded cover was found.</string>
-    <string name="edit_book_local_description">Saved in Audiolibros and included in your configured backups. Audio files stay unchanged.</string>
+    <string name="edit_book_local_description">Saved in Aedo and included in your configured backups. Audio files stay unchanged.</string>
     <string name="mark_as_completed">Mark as Completed</string>
     <string name="mark_as_current">Mark as Current</string>
     <string name="mark_as_not_started">Mark as Not Started Yet</string>
@@ -236,7 +236,7 @@
     <string name="cover_crop_book">Book (2:3)</string>
     <string name="cover_crop_square">Square (1:1)</string>
     <string name="pref_report_issue">Report a problem</string>
-    <string name="pref_help_translating">Help translating Audiolibros</string>
+    <string name="pref_help_translating">Help translating Aedo</string>
     <string name="pref_get_support">Get support</string>
     <string name="pref_app_version">App version</string>
     <string name="pref_faq">FAQ</string>
@@ -260,7 +260,7 @@
         <item quantity="other">%d audio files</item>
     </plurals>
     <string name="folder_type_book_example_header">This would lead to the following books being detected</string>
-    <string name="folder_type_no_books">Audiolibros could not detect any books. Are there any audio files?</string>
+    <string name="folder_type_no_books">Aedo could not detect any books. Are there any audio files?</string>
     <string name="folder_type_title">How are your files structured?</string>
     <string name="bookmark_just_now">Just now</string>
     <string name="voice_intro_first_book">Let\'s add your audiobook folder so you can start listening!</string>
@@ -296,29 +296,29 @@
     <string name="generic_error_message">Something went wrong 😢</string>
     <string name="generic_error_retry">Retry</string>
     <string name="storage_bug_title">Permission required</string>
-    <string name="storage_bug_subtitle">For certain devices, a system app is missing the necessary permission to access the external storage. This access is essential for Audiolibros to read your audiobooks.</string>
+    <string name="storage_bug_subtitle">For certain devices, a system app is missing the necessary permission to access the external storage. This access is essential for Aedo to read your audiobooks.</string>
     <string name="storage_bug_button">Grant permission</string>
     <string name="select_folder_title_onboarding">Add Your First Audiobook</string>
     <string name="select_folder_title_default">Add your Audiobook(s)</string>
     <string name="select_folder_type_file">File</string>
     <string name="select_folder_type_folder">Folder</string>
     <string name="select_folder_subtitle">Would you like to add a single file as a book or a folder?</string>
-    <string name="onboarding_welcome_title">Welcome to Audiolibros!</string>
+    <string name="onboarding_welcome_title">Welcome to Aedo!</string>
     <string name="onboarding_welcome_subtitle">Your personal pocket audiobook player. Let\'s get you set up.</string>
     <string name="onboarding.button_next">Next</string>
     <string name="onboarding.explanation.title">Your Library, Your Way</string>
-    <string name="onboarding.explanation.subtitle">With Audiolibros, you can add books as individual files or organize them in folders. You choose!</string>
+    <string name="onboarding.explanation.subtitle">With Aedo, you can add books as individual files or organize them in folders. You choose!</string>
     <string name="onboarding.completion.title">You\'re All Set!</string>
-    <string name="onboarding.completion.subtitle">Your first audiobook is ready to play. Enjoy your journey with Audiolibros!</string>
+    <string name="onboarding.completion.subtitle">Your first audiobook is ready to play. Enjoy your journey with Aedo!</string>
     <string name="onboarding.completion.next_button">Start Listening</string>
-    <string name="onboarding_analytics_consent_title">Help improve Audiolibros</string>
+    <string name="onboarding_analytics_consent_title">Help improve Aedo</string>
     <string name="onboarding_analytics_consent_description">Allow us to collect anonymous usage data to help improve the app. You can change this later in settings.</string>
     <string name="onboarding_analytics_consent_button_enable">Continue with analytics</string>
     <string name="onboarding_analytics_consent_button_disable">Continue without analytics</string>
     <string name="onboarding_analytics_consent_privacy_policy">Privacy Policy</string>
     <string name="settings_analytics_consent_title">Analytics</string>
     <string name="settings_analytics_consent_description">Allow anonymous usage data collection to help improve the app</string>
-    <string name="review.request.title">Enjoying Audiolibros?</string>
+    <string name="review.request.title">Enjoying Aedo?</string>
     <string name="review.request.content">Your feedback matters to us! If you have a moment, rate us and share your experience. It helps us to make improvements and offer a better listening experience.</string>
     <string name="review.request.button.yes">Rate Now</string>
     <string name="review.request.button.no">No, Thanks</string>
@@ -505,7 +505,10 @@
   <string name="remote_username_label">User</string>
   <string name="remote_password_label">Password</string>
   <string name="remote_probe">Test connection</string>
-  <string name="remote_probe_ok">Connected: %1$d entries found</string>
+  <plurals name="remote_probe_ok">
+    <item quantity="one">Connected: %1$d entry found</item>
+    <item quantity="other">Connected: %1$d entries found</item>
+  </plurals>
   <string name="remote_probe_unauthorized">Wrong user or password</string>
   <string name="remote_probe_not_found">No audiobooks folder at that address</string>
   <string name="remote_probe_unreachable">Can\'t reach the server: %1$s</string>
@@ -535,7 +538,10 @@
   <string name="remote_paste_url_hint">https://…/book.m4b or .zip</string>
   <string name="remote_import">Import</string>
   <string name="remote_import_queued">Import queued; it shows up in the library when done</string>
-  <string name="remote_refresh_result_ok">%1$d books on the server</string>
+  <plurals name="remote_refresh_result_ok">
+    <item quantity="one">%1$d book on the server</item>
+    <item quantity="other">%1$d books on the server</item>
+  </plurals>
   <string name="settings_remote_sources">Servers and downloads</string>
   <string name="settings_remote_sources_summary">WebDAV servers, downloads, sync status</string>
   <string name="settings_profile">Profile</string>

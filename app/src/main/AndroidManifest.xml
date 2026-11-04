@@ -113,10 +113,14 @@
       </intent-filter>
     </activity>
 
-      <!-- Audiolibros: WorkManager's foreground service downloads books (dataSync type, API 34+). -->
+      <!-- Aedo: WorkManager's foreground service downloads books (dataSync type, API 34+).
+           The merged manifest does carry foregroundServiceType="dataSync" (verified in
+           build/intermediates/merged_manifests), but the androidx.work lint check reads the source
+           node and cannot see the merged attribute, so it is suppressed here. -->
     <service
       android:name="androidx.work.impl.foreground.SystemForegroundService"
       android:foregroundServiceType="dataSync"
+      tools:ignore="SpecifyForegroundServiceType"
       tools:node="merge" />
 
 </application>

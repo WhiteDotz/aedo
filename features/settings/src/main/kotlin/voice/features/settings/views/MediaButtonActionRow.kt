@@ -38,7 +38,7 @@ internal fun MediaButtonActionRow(
     leadingContent = {
       Icon(
         imageVector = Icons.Outlined.TouchApp,
-        contentDescription = title,
+        contentDescription = null,
       )
     },
     headlineContent = {

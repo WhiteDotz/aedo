@@ -38,7 +38,7 @@ android {
   }
 
   defaultConfig {
-    applicationId = "mx.whitedot.audiolibros"
+    applicationId = "mx.whitedot.aedo"
     // Keep these as literals so F-Droid's tag checker can discover releases.
     versionName = "0.1.0"
     versionCode = 1
@@ -168,6 +168,7 @@ dependencies {
   implementation(projects.features.bookOverview)
   implementation(projects.core.search)
   implementation(projects.core.remote)
+  implementation(libs.work.runtime)
   implementation(projects.core.foldersync)
   implementation(projects.features.cover)
   implementation(projects.features.chapterEditor)

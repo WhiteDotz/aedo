@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -135,7 +136,7 @@ internal fun AddRemoteSourceScreen(
 @Composable
 internal fun ProbeResultText(result: ProbeResult) {
   val (text, error) = when (result) {
-    is ProbeResult.Ok -> stringResource(StringsR.string.remote_probe_ok, result.entries) to false
+    is ProbeResult.Ok -> pluralStringResource(StringsR.plurals.remote_probe_ok, result.entries, result.entries) to false
     ProbeResult.Unauthorized -> stringResource(StringsR.string.remote_probe_unauthorized) to true
     ProbeResult.NotFound -> stringResource(StringsR.string.remote_probe_not_found) to true
     is ProbeResult.Unreachable -> stringResource(StringsR.string.remote_probe_unreachable, result.message) to true

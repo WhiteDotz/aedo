@@ -31,7 +31,7 @@ internal fun CoverRow(
     Cover(
       bookId = bookId,
       sharedTransitionScope = sharedTransitionScope,
-      onDoubleClick = onPlayClick,
+      onClick = onPlayClick,
       cover = cover,
     )
     when (sleepTimerState) {

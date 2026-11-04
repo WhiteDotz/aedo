@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import voice.core.data.PlaybackToolbarAction
 import voice.core.strings.R
@@ -72,11 +73,14 @@ internal fun BookPlayAppBar(
           // Not an IconButton: long-press adds a quick bookmark without leaving the screen.
           Box(
             modifier = Modifier
-              .size(40.dp)
+              .size(48.dp)
               .combinedClickable(
                 onClick = onBookmarkClick,
                 onLongClick = onBookmarkLongClick,
-                indication = ripple(bounded = false, radius = 20.dp),
+                onClickLabel = stringResource(id = action.labelRes),
+                onLongClickLabel = stringResource(id = R.string.bookmark_add_named),
+                role = Role.Button,
+                indication = ripple(bounded = false, radius = 24.dp),
                 interactionSource = remember { MutableInteractionSource() },
               ),
             contentAlignment = Alignment.Center,

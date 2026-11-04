@@ -1,6 +1,7 @@
 package voice.core.remote.download
 
 import android.app.NotificationChannel
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
@@ -13,6 +14,9 @@ import voice.core.strings.R as StringsR
 
 /** The ongoing notification a running download shows; WorkManager needs it to keep the worker alive. */
 @Inject
+// The manifest declares androidx.work.impl.foreground.SystemForegroundService with
+// foregroundServiceType="dataSync"; the androidx.work lint rule reads only the source node.
+@SuppressLint("SpecifyForegroundServiceType")
 public class DownloadNotifications(private val context: Context) {
 
   public fun foregroundInfo(

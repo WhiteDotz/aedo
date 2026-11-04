@@ -30,7 +30,7 @@ internal fun AutoRewindRow(
     leadingContent = {
       Icon(
         imageVector = Icons.Outlined.FastRewind,
-        contentDescription = stringResource(StringsR.string.pref_auto_rewind_title),
+        contentDescription = null,
       )
     },
     headlineContent = {

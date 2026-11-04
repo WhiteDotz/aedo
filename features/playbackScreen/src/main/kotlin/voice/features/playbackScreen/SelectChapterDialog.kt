@@ -17,9 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import voice.core.strings.R as StringsR
 
@@ -53,7 +53,7 @@ internal fun SelectChapterDialog(
                 .clip(shape = RoundedCornerShape(12.dp))
                 .semantics {
                   selected = chapter.active
-                  if (isCurrentChapter) contentDescription = description
+                  if (isCurrentChapter) stateDescription = description
                 }
                 .clickable {
                   viewModel.onChapterClick(number = chapter.number)

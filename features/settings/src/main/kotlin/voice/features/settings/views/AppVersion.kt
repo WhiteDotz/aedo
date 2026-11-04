@@ -32,7 +32,7 @@ internal fun AppVersion(
     leadingContent = {
       Icon(
         imageVector = Icons.Outlined.Tag,
-        contentDescription = stringResource(StringsR.string.pref_app_version),
+        contentDescription = null,
       )
     },
     headlineContent = { Text(text = stringResource(StringsR.string.pref_app_version)) },

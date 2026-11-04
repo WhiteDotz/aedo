@@ -30,7 +30,7 @@ internal fun SeekTimeRow(
     leadingContent = {
       Icon(
         imageVector = Icons.Outlined.Timelapse,
-        contentDescription = stringResource(StringsR.string.pref_seek_time),
+        contentDescription = null,
       )
     },
     headlineContent = {

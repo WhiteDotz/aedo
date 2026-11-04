@@ -181,7 +181,14 @@ internal fun ListBookRow(
       .fillMaxWidth()
       .combinedClickable(
         onClick = { onBookClick(book.id) },
-        onLongClick = onBookLongClick?.let { { it(book.id) } },
+        onLongClick = onBookLongClick?.let { longClick ->
+          { longClick(book.id) }
+        },
+        onLongClickLabel = if (onBookLongClick != null) {
+          stringResource(id = StringsR.string.edit_book_title)
+        } else {
+          null
+        },
       ),
   ) {
     Column(Modifier.padding()) {

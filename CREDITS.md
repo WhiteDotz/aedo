@@ -1,11 +1,11 @@
 # Credits
 
-## Audiolibros (this fork)
+## Aedo (this fork)
 
-Audiolibros is a fork of **VoicePlus** v1.29 (commit `45dc028`, 2026-10-05), itself a fork of
-**Voice**. Modifications for Audiolibros are copyright their authors and released under the
+Aedo is a fork of **VoicePlus** v1.29 (commit `45dc028`, 2026-10-05), itself a fork of
+**Voice**. Modifications for Aedo are copyright their authors and released under the
 GNU General Public License v3.0, like the code they build on. Changes: new application id
-`mx.whitedot.audiolibros`, remote sources (WebDAV / direct URL) with downloads, per-profile sync
+`mx.whitedot.aedo`, remote sources (WebDAV / direct URL) with downloads, per-profile sync
 through sidecar files (ported and extended from Voice's `core/foldersync`), clips.
 
 ## Upstream: Voice Audiobook Player

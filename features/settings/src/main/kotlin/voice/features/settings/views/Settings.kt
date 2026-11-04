@@ -1,6 +1,7 @@
 package voice.features.settings.views
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -243,7 +244,11 @@ private fun Settings(
             )
             SettingsDivider()
             ListItem(
-              modifier = Modifier.clickable { listener.setIgnoreFileTags(!viewState.ignoreFileTags) },
+              modifier = Modifier.toggleable(
+                value = viewState.ignoreFileTags,
+                role = Role.Switch,
+                onValueChange = listener::setIgnoreFileTags,
+              ),
               colors = ListItemDefaults.colors(containerColor = Color.Transparent),
               leadingContent = {
                 Icon(Icons.Outlined.FolderOpen, contentDescription = null)
@@ -268,7 +273,7 @@ private fun Settings(
                   }
                   Switch(
                     checked = viewState.ignoreFileTags,
-                    onCheckedChange = listener::setIgnoreFileTags,
+                    onCheckedChange = null,
                   )
                 }
               },
@@ -331,9 +336,11 @@ private fun Settings(
         SettingsSection(stringResource(StringsR.string.settings_section_advanced)) {
           SettingsGroup {
             ListItem(
-              modifier = Modifier.clickable {
-                listener.setExperimentalPlaybackPersistence(!viewState.experimentalPlaybackPersistenceEnabled)
-              },
+              modifier = Modifier.toggleable(
+                value = viewState.experimentalPlaybackPersistenceEnabled,
+                role = Role.Switch,
+                onValueChange = listener::setExperimentalPlaybackPersistence,
+              ),
               colors = ListItemDefaults.colors(containerColor = Color.Transparent),
               leadingContent = {
                 Icon(Icons.Outlined.Science, contentDescription = null)

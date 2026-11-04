@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import voice.core.data.BookId
+import voice.core.strings.R as StringsR
 import voice.core.ui.sharedBookCover
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 
@@ -64,13 +66,17 @@ internal fun BookshelfBook(
   onCoverReady: () -> Unit = {},
   compact: Boolean = false,
 ) {
+  val editLabel = stringResource(id = StringsR.string.edit_book_title)
   Column(
     modifier = modifier
       .fillMaxWidth()
       .clip(MaterialTheme.shapes.small)
       .combinedClickable(
         onClick = { onBookClick(book.id) },
-        onLongClick = onBookLongClick?.let { { it(book.id) } },
+        onLongClick = onBookLongClick?.let { longClick ->
+          { longClick(book.id) }
+        },
+        onLongClickLabel = if (onBookLongClick != null) editLabel else null,
       )
       .padding(horizontal = 4.dp, vertical = 8.dp),
   ) {
@@ -83,9 +89,10 @@ internal fun BookshelfBook(
     }
     Column(detailsModifier) {
       Spacer(Modifier.height(8.dp))
-      if (overline != null) {
+      val topLine = overline ?: book.author?.takeIf { it.isNotBlank() }
+      if (topLine != null) {
         Text(
-          overline,
+          topLine,
           style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.primary,
           maxLines = 1,

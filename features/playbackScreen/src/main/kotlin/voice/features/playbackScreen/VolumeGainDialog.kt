@@ -7,6 +7,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,7 +24,14 @@ internal fun VolumeGainDialog(
 ) {
   AlertDialog(
     onDismissRequest = { viewModel.dismissDialog() },
-    confirmButton = {},
+    confirmButton = {
+      TextButton(onClick = { viewModel.dismissDialog() }) {
+        Text(stringResource(id = StringsR.string.close))
+      }
+    },
+    title = {
+      Text(stringResource(id = StringsR.string.volume_boost))
+    },
     text = {
       Column {
         Text(stringResource(id = StringsR.string.volume_boost) + ": " + dialogState.valueFormatted)

@@ -16,7 +16,7 @@ class FileFingerprintTest {
     size = 240_123_456,
   )
   private val file = chapter(
-    "file:///storage/emulated/0/Android/data/mx.whitedot.audiolibros/files/library/src1/" +
+    "file:///storage/emulated/0/Android/data/mx.whitedot.aedo/files/library/src1/" +
       "El%20t%C3%BAnel%20%5BB0DNNQXDDM%5D/El%20t%C3%BAnel%20%5BB0DNNQXDDM%5D.m4b",
     size = 240_123_456,
   )

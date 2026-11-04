@@ -1,5 +1,10 @@
 package voice.features.playbackScreen
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SharedTransitionScope
@@ -16,7 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -48,12 +53,17 @@ fun BookPlayScreen(
   val snackbarHostState = remember { SnackbarHostState() }
   val dialogState = viewModel.dialogState.value
   val viewState = viewModel.viewState()
-    ?: return
+  if (viewState == null) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      CircularProgressIndicator()
+    }
+    return
+  }
   val bookmarkAddedMessage = stringResource(StringsR.string.bookmark_added)
   val batteryOptimizationMessage = stringResource(StringsR.string.battery_optimization_rationale)
   val batteryOptimizationAction = stringResource(StringsR.string.battery_optimization_action)
   val undoLabel = stringResource(StringsR.string.sync_undo)
-  val context = LocalContext.current
+  val resources = LocalResources.current
   LaunchedEffect(viewModel) {
     viewModel.viewEffects.collect { viewEffect ->
       when (viewEffect) {
@@ -77,8 +87,8 @@ fun BookPlayScreen(
     notices = viewModel.takeOverNotice,
     snackbarHostState = snackbarHostState,
     message = { notice ->
-      val from = notice.taken.deviceLabel?.let { context.getString(StringsR.string.sync_took_over_from, it) }.orEmpty()
-      context.getString(
+      val from = notice.taken.deviceLabel?.let { resources.getString(StringsR.string.sync_took_over_from, it) }.orEmpty()
+      resources.getString(
         StringsR.string.sync_took_over,
         notice.chapterNumber,
         formatTime(notice.position),

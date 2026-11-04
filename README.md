@@ -1,4 +1,4 @@
-# Audiolibros
+# Aedo
 
 Reproductor de audiolibros para Android sin cuenta, sin tienda y sin DRM: le das tus archivos
 (una carpeta del teléfono, un servidor WebDAV propio o una URL directa) y la app descarga,
@@ -11,7 +11,7 @@ Fork de [VoicePlus](https://github.com/mistermo-vibecode/VoicePlus) (Mistermo), 
 `docs/superpowers/specs/2026-10-18-audiolibros-design.md`; plan de implementación en
 `docs/superpowers/plans/`.
 
-`applicationId`: `mx.whitedot.audiolibros`. Build: JDK 21, `./gradlew :app:assembleLibreDebug`.
+`applicationId`: `mx.whitedot.aedo`. Build: JDK 21, `./gradlew :app:assembleLibreDebug`.
 
 ---
 
