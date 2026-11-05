@@ -1,12 +1,14 @@
 package voice.core.remote
 
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import voice.core.data.folders.DownloadsRoot
 import voice.core.data.remote.DownloadState
 import voice.core.data.remote.RemoteBook
@@ -18,6 +20,7 @@ import voice.core.remote.download.destination
 import voice.core.remote.webdav.WebDavCredentials
 import voice.core.remote.webdav.WebDavException
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 
 public sealed interface RefreshResult {
   public data class Ok(val books: Int) : RefreshResult
@@ -45,8 +48,11 @@ public class RemoteLibraryRefresher(
       val credential = credentials.get(sourceId)
       val crawled = crawler.crawl(source, credential)
       // before the rows land: the library re-reads the covers when it sees the new list, and an empty cache then
-      // would leave every server book without artwork until something else happened to change the database
-      fetchCovers(source, crawled, credential)
+      // would leave every server book without artwork until something else happened to change the database.
+      // Bounded: artwork is a bonus, the list is the product — a cover that stalls must never leave the library
+      // showing the previous night's books.
+      withTimeoutOrNull(COVER_PHASE_TIMEOUT) { fetchCovers(source, crawled, credential) }
+        ?: Logger.w("Covers of $sourceId took longer than $COVER_PHASE_TIMEOUT — storing the list without the rest")
       books.replaceAll(sourceId, crawled)
       forgetMissingDownloads(sourceId)
       RefreshResult.Ok(books = crawled.size)
@@ -54,6 +60,13 @@ public class RemoteLibraryRefresher(
       Logger.w(e, "Refreshing $sourceId failed")
       if (e.code == 401) RefreshResult.Unauthorized else RefreshResult.Unreachable(e.message ?: "HTTP ${e.code}")
     } catch (e: IOException) {
+      Logger.w(e, "Refreshing $sourceId failed")
+      RefreshResult.Unreachable(e.message ?: e.javaClass.simpleName)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      // A name the URL builder rejects, a malformed listing: anything that is not an IO failure used
+      // to kill the refresh silently, leaving the library on yesterday's list with no message.
       Logger.w(e, "Refreshing $sourceId failed")
       RefreshResult.Unreachable(e.message ?: e.javaClass.simpleName)
     }
@@ -92,3 +105,6 @@ public class RemoteLibraryRefresher(
     const val COVER_FETCHES_AT_ONCE = 4
   }
 }
+
+/** Artwork is best effort: past this, the library stores what it crawled. */
+private val COVER_PHASE_TIMEOUT = 45.seconds
