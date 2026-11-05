@@ -154,6 +154,7 @@
     <string name="chapter_editor_offset_decrement">Decrease chapter offset</string>
     <string name="chapter_editor_offset_increment">Increase chapter offset</string>
     <string name="chapter_editor_chapters">Chapters</string>
+    <string name="playback_choose_chapter">Choose chapter</string>
     <string name="chapter_editor_playing">Playing</string>
     <string name="chapter_editor_custom_name">Custom name</string>
     <string name="chapter_editor_playing_custom_name">Playing • Custom name</string>
@@ -239,6 +240,7 @@
     <string name="pref_help_translating">Help translating Aedo</string>
     <string name="pref_get_support">Get support</string>
     <string name="pref_app_version">App version</string>
+    <string name="pref_app_version_based_on">Based on Voice by Paul Woitaschek</string>
     <string name="pref_faq">FAQ</string>
     <string name="popup_edit">Edit</string>
     <string name="remove">Remove</string>
@@ -263,6 +265,8 @@
     <string name="folder_type_no_books">Aedo could not detect any books. Are there any audio files?</string>
     <string name="folder_type_title">How are your files structured?</string>
     <string name="bookmark_just_now">Just now</string>
+    <string name="bookmark_empty">No bookmarks yet</string>
+    <string name="bookmark_empty_hint">The buttons below save this spot with a name, or straight away.</string>
     <string name="voice_intro_first_book">Let\'s add your audiobook folder so you can start listening!</string>
     <string name="migration_hint_title">Accessing old Book positions</string>
     <string name="migration_hint_content">Due to changes in newer Android Versions, it is necessary to select your audiobook folder using the system picker.\n\nClick on the icon above to view your old book positions.</string>
@@ -305,6 +309,7 @@
     <string name="select_folder_subtitle">Would you like to add a single file as a book or a folder?</string>
     <string name="onboarding_welcome_title">Welcome to Aedo!</string>
     <string name="onboarding_welcome_subtitle">Your personal pocket audiobook player. Let\'s get you set up.</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
     <string name="onboarding.button_next">Next</string>
     <string name="onboarding.explanation.title">Your Library, Your Way</string>
     <string name="onboarding.explanation.subtitle">With Aedo, you can add books as individual files or organize them in folders. You choose!</string>
@@ -488,6 +493,8 @@
     <string name="library_search">Search</string>
     <string name="library_not_started">Not started</string>
     <string name="library_add_audiobooks">Add audiobooks</string>
+    <string name="library_empty_title">Your library is empty</string>
+    <string name="library_empty_hint">Pick a folder on this phone, add your WebDAV server in Settings → Remote sources, or paste a download link.</string>
     <string name="library_no_matching_books">No books match this filter</string>
     <string name="library_empty_shelf">Empty shelf</string>
     <string name="library_series_saved">Series saved</string>

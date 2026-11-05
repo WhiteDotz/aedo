@@ -52,6 +52,7 @@ import voice.core.data.BookId
 import voice.core.ui.sharedBookCover
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
+import voice.features.bookOverview.overview.showsProgress
 import voice.features.bookOverview.shelves.LibraryEntryTile
 import voice.features.bookOverview.shelves.LibrarySection
 import voice.features.bookOverview.shelves.LibraryShelfDragState
@@ -287,7 +288,7 @@ internal fun GridBook(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        if (!book.finished && book.progress > 0f) {
+        if (book.showsProgress) {
           Text(
             text = "${(book.progress * 100).toInt()}%",
             style = MaterialTheme.typography.labelMedium,
@@ -303,7 +304,7 @@ internal fun GridBook(
           progress = { downloadProgress },
           modifier = Modifier.height(4.dp),
         )
-      } else if (!book.finished && book.progress > 0.05f) {
+      } else if (book.showsProgress) {
         LinearProgressIndicator(
           progress = { book.progress },
           modifier = Modifier.height(4.dp),

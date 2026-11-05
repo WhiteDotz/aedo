@@ -49,6 +49,7 @@ import voice.core.data.remote.DownloadState
 import voice.core.ui.ImmutableFile
 import voice.core.ui.sharedBookCover
 import voice.features.bookOverview.overview.BookOverviewItemViewState
+import voice.features.bookOverview.overview.showsProgress
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
 import voice.features.bookOverview.overview.RemoteItemState
 import voice.features.bookOverview.shelves.LibraryEntryTile
@@ -231,7 +232,7 @@ internal fun ListBookRow(
               maxLines = 1,
             )
 
-            if (!book.finished && book.progress > 0f) {
+            if (book.showsProgress) {
               Text(
                 text = "${(book.progress * 100).toInt()}%",
                 style = MaterialTheme.typography.labelMedium,
@@ -250,7 +251,7 @@ internal fun ListBookRow(
         }
       }
 
-      if (!book.finished && book.progress > 0.05f) {
+      if (book.showsProgress) {
         Spacer(Modifier.size(0.dp))
         LinearProgressIndicator(
           progress = { book.progress },

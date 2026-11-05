@@ -51,6 +51,7 @@ import voice.core.data.BookId
 import voice.core.strings.R as StringsR
 import voice.core.ui.sharedBookCover
 import voice.features.bookOverview.overview.BookOverviewItemViewState
+import voice.features.bookOverview.overview.showsProgress
 
 @Composable
 internal fun BookshelfBook(
@@ -127,7 +128,7 @@ internal fun BookshelfBook(
           modifier = Modifier.fillMaxWidth().height(2.dp),
           drawStopIndicator = {},
         )
-      } else if (!book.finished && book.progress > 0f) {
+      } else if (book.showsProgress) {
         LinearProgressIndicator(
           progress = { book.progress },
           modifier = Modifier.fillMaxWidth().height(2.dp),

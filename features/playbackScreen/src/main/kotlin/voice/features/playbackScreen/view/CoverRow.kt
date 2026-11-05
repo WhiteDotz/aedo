@@ -5,12 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import voice.core.data.BookId
 import voice.core.strings.R
@@ -38,25 +41,29 @@ internal fun CoverRow(
       BookPlayViewState.SleepTimerViewState.Disabled -> {
       }
       is BookPlayViewState.SleepTimerViewState.Enabled -> {
+        val label = when (sleepTimerState) {
+          is BookPlayViewState.SleepTimerViewState.Enabled.WithDuration -> formatTime(
+            timeMs = sleepTimerState.leftDuration.inWholeMilliseconds,
+          )
+          is BookPlayViewState.SleepTimerViewState.Enabled.WithEndOfChapter -> pluralStringResource(
+            R.plurals.end_of_chapter_count,
+            sleepTimerState.chaptersRemaining,
+            sleepTimerState.chaptersRemaining,
+          )
+        }
         Text(
           modifier = Modifier
             .align(Alignment.TopEnd)
             .padding(top = 8.dp, end = 8.dp)
+            // a badge, not a button: it reports the timer, the app bar owns the action
             .background(
-              color = Color(0x7E000000),
-              shape = RoundedCornerShape(20.dp),
+              color = Color.Black.copy(alpha = 0.55f),
+              shape = RoundedCornerShape(percent = 50),
             )
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-          text = when (sleepTimerState) {
-            is BookPlayViewState.SleepTimerViewState.Enabled.WithDuration -> formatTime(
-              timeMs = sleepTimerState.leftDuration.inWholeMilliseconds,
-            )
-            is BookPlayViewState.SleepTimerViewState.Enabled.WithEndOfChapter -> pluralStringResource(
-              R.plurals.end_of_chapter_count,
-              sleepTimerState.chaptersRemaining,
-              sleepTimerState.chaptersRemaining,
-            )
-          },
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .clearAndSetSemantics { contentDescription = label },
+          text = label,
+          style = MaterialTheme.typography.labelMedium,
           color = Color.White,
         )
       }

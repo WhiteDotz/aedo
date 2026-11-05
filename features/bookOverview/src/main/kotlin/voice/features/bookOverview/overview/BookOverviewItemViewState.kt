@@ -56,6 +56,15 @@ internal fun Book.toItemViewState(finishedAt: Instant? = null): BookOverviewItem
   )
 }
 
+/**
+ * Below a percent of listening nothing is worth drawing: a bar or a "0%" that flickers on the first seconds of a
+ * book reads as a glitch. One threshold for the label and the bar, so the card never shows one without the other.
+ */
+internal const val PROGRESS_VISIBLE_THRESHOLD = 0.01f
+
+internal val BookOverviewItemViewState.showsProgress: Boolean
+  get() = !finished && progress > PROGRESS_VISIBLE_THRESHOLD
+
 private fun Book.finishedOnLabel(finishedAt: Instant?): String? {
   // Books scanned but never played, and rows seeded by old migrations, sit at the epoch; a book
   // marked complete by hand from that state has no real date to show.

@@ -40,6 +40,8 @@
     <string name="delete">Eliminar</string>
     <string name="add">Agregar</string>
     <string name="bookmark_just_now">Justo ahora</string>
+    <string name="bookmark_empty">Todavía no hay marcadores</string>
+    <string name="bookmark_empty_hint">Los botones de abajo guardan este punto con un nombre, o al instante.</string>
     <string name="voice_intro_first_book">¡Agreguemos tu carpeta de audiolibros para que puedas empezar a escuchar!</string>
     <string name="migration_hint_title">Accediendo a posiciones antiguas de libros</string>
     <string name="migration_hint_content">Debido a los cambios en las versiones más recientes de Android, debes seleccionar la carpeta de los audiolibros con el selector del sistema. \n \nHaz clic en el icono de arriba para ver la ubicación de los libros antiguos.</string>
@@ -66,6 +68,7 @@
     <string name="pref_use_grid">Utilizar el diseño en cuadrícula</string>
     <string name="pref_report_issue">Reportar un problema</string>
     <string name="pref_app_version">Versión de la aplicación</string>
+    <string name="pref_app_version_based_on">Basado en Voice, de Paul Woitaschek</string>
     <string name="folder_mode_root">Modo libro de nivel superior: Las subcarpetas son libros</string>
     <string name="folder_mode_single">Modo de libro único: Una carpeta equivale a un libro.</string>
     <plurals name="folder_type_file_count">
@@ -110,6 +113,7 @@
     <string name="select_folder_subtitle">¿Quieres añadir un solo archivo como libro o carpeta?</string>
     <string name="onboarding_welcome_title">¡Bienvenido a Aedo!</string>
     <string name="onboarding_welcome_subtitle">Tu reproductor personal de audiolibros de bolsillo. Vamos a configurarlo.</string>
+    <string name="onboarding_step">Paso %1$d de %2$d</string>
     <string name="onboarding.button_next">Siguiente</string>
     <string name="onboarding.explanation.title">Tu biblioteca, a tu manera</string>
     <string name="onboarding.completion.title">¡Todo listo!</string>
@@ -361,6 +365,7 @@
     <string name="chapter_editor_offset_decrement">Reducir el desfase de capítulos</string>
     <string name="chapter_editor_offset_increment">Aumentar el desfase de capítulos</string>
     <string name="chapter_editor_chapters">Capítulos</string>
+    <string name="playback_choose_chapter">Elegir capítulo</string>
     <string name="chapter_editor_playing">En reproducción</string>
     <string name="chapter_editor_custom_name">Nombre personalizado</string>
     <string name="chapter_editor_playing_custom_name">En reproducción • Nombre personalizado</string>
@@ -568,6 +573,8 @@
     <string name="library_search">Buscar</string>
     <string name="library_not_started">No comenzado</string>
     <string name="library_add_audiobooks">Agregar audiolibros</string>
+    <string name="library_empty_title">Tu biblioteca está vacía</string>
+    <string name="library_empty_hint">Elegí una carpeta de este teléfono, agregá tu servidor WebDAV en Ajustes → Fuentes remotas, o pegá un enlace de descarga.</string>
     <string name="library_no_matching_books">Ningún libro coincide con este filtro</string>
     <string name="library_empty_shelf">Estantería vacía</string>
     <string name="library_series_saved">Serie guardada</string>

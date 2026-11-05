@@ -49,7 +49,10 @@ internal fun ChapterRow(
     Row(
       modifier = Modifier
         .weight(1F)
-        .clickable(onClick = onCurrentChapterClick)
+        .clickable(
+          onClick = onCurrentChapterClick,
+          onClickLabel = stringResource(id = R.string.playback_choose_chapter),
+        )
         .padding(vertical = 16.dp),
       horizontalArrangement = Arrangement.Center,
       verticalAlignment = Alignment.CenterVertically,
@@ -67,7 +70,8 @@ internal fun ChapterRow(
         Icon(
           modifier = Modifier.size(28.dp),
           imageVector = Icons.Outlined.ExpandMore,
-          contentDescription = stringResource(id = R.string.next_track),
+          // decorativo: el toque lo anuncia la fila como "Elegir capítulo"
+          contentDescription = null,
         )
       }
     }

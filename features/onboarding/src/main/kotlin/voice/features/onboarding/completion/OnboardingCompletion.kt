@@ -32,6 +32,7 @@ import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import voice.core.common.rootGraphAs
 import voice.core.ui.VoiceTheme
+import voice.features.onboarding.OnboardingStep
 import voice.features.onboarding.R
 import voice.navigation.Destination
 import voice.navigation.NavEntryProvider
@@ -76,7 +77,7 @@ private fun OnboardingCompletion(
     modifier = modifier,
     topBar = {
       TopAppBar(
-        title = { },
+        title = { OnboardingStep(step = 3) },
         navigationIcon = {
           IconButton(onClick = onBack) {
             Icon(

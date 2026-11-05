@@ -28,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import voice.core.common.rootGraphAs
 import voice.core.ui.VoiceTheme
+import voice.features.onboarding.OnboardingStep
 import voice.features.onboarding.R
 import voice.core.strings.R as StringsR
 
@@ -54,7 +55,7 @@ fun OnboardingExplanation(
     modifier = modifier,
     topBar = {
       TopAppBar(
-        title = { },
+        title = { OnboardingStep(step = 2) },
         navigationIcon = {
           IconButton(onClick = onClose) {
             Icon(
