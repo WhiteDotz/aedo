@@ -33,10 +33,12 @@ import voice.core.data.repo.BookCharacterRepo
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.repo.ChapterNameOverrideRepo
+import voice.core.data.sleeptimer.SleepStop
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.GlobalVolumeGainStore
 import voice.core.data.store.PlaybackToolbarActionsStore
+import voice.core.data.store.SleepStopStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.foldersync.FolderSync
 import voice.core.foldersync.PendingTakeOver
@@ -59,6 +61,7 @@ import voice.navigation.Destination
 import voice.navigation.Navigator
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 @AssistedInject
@@ -79,6 +82,8 @@ class BookPlayViewModel(
   dispatcherProvider: DispatcherProvider,
   @SleepTimerPreferenceStore
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
+  @SleepStopStore
+  private val sleepStopStore: DataStore<SleepStop?>,
   @PlaybackToolbarActionsStore
   private val toolbarActionsStore: DataStore<Set<PlaybackToolbarAction>>,
   @GlobalVolumeGainStore
@@ -104,6 +109,7 @@ class BookPlayViewModel(
       player.pauseIfCurrentBookDifferentFrom(bookId)
       currentBookStoreId.updateData { bookId }
       applyPendingTakeOver()
+      askAboutLastSleep()
     }
   }
 
@@ -133,6 +139,48 @@ class BookPlayViewModel(
 
   fun undoTakeOver(taken: PendingTakeOver) {
     scope.launch { folderSync.undo(taken) }
+  }
+
+  /**
+   * The night after a sleep timer ran into its tail, the saved position is deliberately the last
+   * spot that counted, not where the audio stopped. Ask once which one to keep — but only hours
+   * later: opening the book again at 2 a.m. is not a "good morning".
+   */
+  private suspend fun askAboutLastSleep() {
+    val stop = sleepStopStore.data.first() ?: return
+    if (stop.bookId != bookId.value) return
+    if (System.currentTimeMillis() - stop.atEpochMillis < SLEEP_RESUME_MIN_AGE_MS) return
+    val book = bookRepository.get(bookId) ?: return
+    val chapter = book.chapters.firstOrNull { it.id.value == stop.chapterId } ?: return
+    _dialogState.value = BookPlayDialogViewState.SleepResume(
+      chapterId = chapter.id,
+      floorPositionMs = stop.floorPositionMs,
+      chapterName = chapter.name,
+      asleepAtEpochMillis = stop.atEpochMillis,
+    )
+  }
+
+  /** "I heard it all": the audio keeps the place it actually reached. */
+  internal fun keepSleepProgress() {
+    scope.launch { sleepStopStore.updateData { null } }
+    dismissDialog()
+  }
+
+  /** "Back to my last awake spot": undo the tail nobody remembers hearing. */
+  internal fun goBackToSleepFloor(dialog: BookPlayDialogViewState.SleepResume) {
+    player.setPosition(time = dialog.floorPositionMs, id = dialog.chapterId)
+    scope.launch { sleepStopStore.updateData { null } }
+    dismissDialog()
+  }
+
+  /** "Start over": a night of drifting is not a listen. */
+  internal fun restartAfterSleep(dialog: BookPlayDialogViewState.SleepResume) {
+    scope.launch {
+      val firstChapter = bookRepository.get(bookId)?.chapters?.firstOrNull()
+      player.setPosition(time = 0L, id = firstChapter?.id ?: dialog.chapterId)
+      sleepStopStore.updateData { null }
+    }
+    dismissDialog()
   }
 
   @Composable
@@ -502,6 +550,9 @@ class BookPlayViewModel(
 
 /** 12 hours — longer than any plausible sleep timer, and short enough to bound a stuck long-press. */
 private const val MAX_SLEEP_TIME_MINUTES = 12 * 60
+
+/** Hours before the sleep-tail question is worth asking; a 2 a.m. reopen is not a new day. */
+private val SLEEP_RESUME_MIN_AGE_MS = 4.hours.inWholeMilliseconds
 
 private fun SleepTimerState.toViewState(): BookPlayViewState.SleepTimerViewState = when (this) {
   SleepTimerState.Disabled -> BookPlayViewState.SleepTimerViewState.Disabled

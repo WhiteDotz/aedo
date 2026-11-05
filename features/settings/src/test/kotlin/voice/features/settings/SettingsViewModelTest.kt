@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Test
 import voice.core.common.AppInfoProvider
 import voice.core.common.DispatcherProvider
@@ -64,6 +65,7 @@ class SettingsViewModelTest {
     gridModeStore = gridModeStore,
     booksPerRowStore = booksPerRowStore,
     sleepTimerPreferenceStore = sleepTimerPreferenceStore,
+    fadeOutStore = MemoryDataStore(10.seconds),
     folderPickerInSettingsFeatureFlag = folderPickerFeatureFlag,
     mediaButtonDoubleClickHandlerStore = mediaButtonDoubleClickHandlerStore,
     mediaButtonTripleClickHandlerStore = mediaButtonTripleClickHandlerStore,

@@ -75,6 +75,8 @@ Except for the Android system backup described above or a backup you manually ex
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Declares the type of the foreground service to Android (audio playback), which is required by Android 14+. |
 | `WAKE_LOCK` | Prevents the CPU from sleeping while audio is actively playing, which would cause playback to stop. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Allows you to exempt VoicePlus from Android's battery optimization so playback is not interrupted during long listening sessions. You are prompted to grant this; it is not assumed. |
+| `RECORD_AUDIO` | Optional, off by default. Only used by the "knock to extend" sleep-timer option: after the timer runs out, the app listens for two or three knocks for a few minutes so you can keep listening without opening your eyes. Nothing is recorded, stored, transcribed or sent; only the loudness of short audio windows is measured on the device. |
+| `FOREGROUND_SERVICE_MICROPHONE` | Required by Android 14+ so the microphone may be opened in the background during that short listening window. A notification is visible the whole time. |
 
 **Storage access** is handled through Android's Storage Access Framework (SAF). When you add an audiobook folder, Android's system file picker grants the app permission to read that specific folder. The app does not request broad storage permissions (`READ_EXTERNAL_STORAGE`) and cannot access files outside the folders you explicitly share with it.
 

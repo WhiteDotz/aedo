@@ -38,6 +38,7 @@ import voice.core.data.MarkData
 import voice.core.data.PlaybackToolbarAction
 import voice.core.data.repo.BookCharacterRepo
 import voice.core.data.repo.BookmarkRepo
+import voice.core.data.sleeptimer.SleepStop
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.foldersync.FolderSync
 import voice.core.foldersync.PendingTakeOver
@@ -120,6 +121,7 @@ class BookPlayViewModelTest {
     volumeGainFormatter = VolumeGainFormatter(),
     batteryOptimization = mockk(),
     sleepTimerPreferenceStore = sleepTimerDataStore,
+    sleepStopStore = MemoryDataStore<SleepStop?>(null),
     toolbarActionsStore = MemoryDataStore(PlaybackToolbarAction.DEFAULT),
     globalVolumeGainStore = globalVolumeGainStore,
     folderSync = folderSync,
@@ -573,6 +575,7 @@ class BookPlayViewModelTest {
       volumeGainFormatter = VolumeGainFormatter(),
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
+      sleepStopStore = MemoryDataStore<SleepStop?>(null),
       toolbarActionsStore = toolbarActionsStore,
       globalVolumeGainStore = globalVolumeGainStore,
       folderSync = folderSync,

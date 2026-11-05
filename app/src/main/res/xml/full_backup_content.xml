@@ -73,4 +73,10 @@
   <exclude
     domain="file"
     path="datastore/openListeningSession.tmp" />
+  <exclude
+    domain="file"
+    path="datastore/sleepStop" />
+  <exclude
+    domain="file"
+    path="datastore/sleepStop.tmp" />
 </full-backup-content>

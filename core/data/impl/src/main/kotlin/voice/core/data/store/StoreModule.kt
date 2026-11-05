@@ -21,6 +21,7 @@ import voice.core.data.MediaButtonClickAction
 import voice.core.data.OpenSessionCheckpoint
 import voice.core.data.PlaybackToolbarAction
 import voice.core.data.ThemeMode
+import voice.core.data.sleeptimer.SleepStop
 import voice.core.data.sleeptimer.SleepTimerPreference
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -108,6 +109,19 @@ public interface StoreModule {
       serializer = SleepTimerPreference.Companion.serializer(),
       fileName = "sleepTime3",
       defaultValue = SleepTimerPreference.Default,
+    )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @SleepStopStore
+  private fun sleepStopStore(factory: VoiceDataStoreFactory): DataStore<SleepStop?> {
+    return factory.create(
+      serializer = SleepStop.serializer().nullable,
+      defaultValue = null,
+      fileName = "sleepStop",
+      // Losing it costs one "where was I?" dialog, not data — a corrupt file must not lock the store.
+      replaceCorruptedWithDefault = true,
     )
   }
 

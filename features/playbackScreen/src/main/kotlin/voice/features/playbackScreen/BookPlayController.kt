@@ -142,6 +142,9 @@ fun BookPlayScreen(
           onDismiss = viewModel::dismissDialog,
         )
       }
+      is BookPlayDialogViewState.SleepResume -> {
+        SleepResumeDialog(dialogState, viewModel)
+      }
       is BookPlayDialogViewState.SleepTimer -> {
         SleepTimerDialog(
           viewState = dialogState.viewState,

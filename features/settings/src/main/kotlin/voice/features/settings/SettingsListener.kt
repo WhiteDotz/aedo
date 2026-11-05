@@ -5,6 +5,7 @@ import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.ThemeMode
+import voice.core.data.sleeptimer.SleepZoneMode
 import java.time.LocalTime
 
 interface SettingsListener {
@@ -51,6 +52,19 @@ interface SettingsListener {
 
   fun setSleepTimerAutoReset(enabled: Boolean)
   fun onSleepTimerAutoResetInfoClick()
+
+  fun onSleepFadeOutClick()
+  fun setSleepFadeOutSeconds(seconds: Int)
+  fun onSleepTailClick()
+  fun setSleepTailMode(mode: SleepZoneMode)
+  fun setSleepTailCountedPercent(percent: Int)
+  fun setSleepTailUncountedMinutes(minutes: Int)
+  fun onSleepWakeWindowClick()
+  fun setSleepWakeWindowMinutes(minutes: Int)
+  fun onSleepExtensionClick()
+  fun setSleepExtensionMinutes(minutes: Int)
+  fun setSleepShakeEnabled(enabled: Boolean)
+  fun setSleepKnockEnabled(enabled: Boolean)
 
   fun setIgnoreFileTags(enabled: Boolean)
   fun onIgnoreFileTagsInfoClick()
@@ -100,6 +114,19 @@ interface SettingsListener {
 
       override fun setSleepTimerAutoReset(enabled: Boolean) {}
       override fun onSleepTimerAutoResetInfoClick() {}
+
+      override fun onSleepFadeOutClick() {}
+      override fun setSleepFadeOutSeconds(seconds: Int) {}
+      override fun onSleepTailClick() {}
+      override fun setSleepTailMode(mode: SleepZoneMode) {}
+      override fun setSleepTailCountedPercent(percent: Int) {}
+      override fun setSleepTailUncountedMinutes(minutes: Int) {}
+      override fun onSleepWakeWindowClick() {}
+      override fun setSleepWakeWindowMinutes(minutes: Int) {}
+      override fun onSleepExtensionClick() {}
+      override fun setSleepExtensionMinutes(minutes: Int) {}
+      override fun setSleepShakeEnabled(enabled: Boolean) {}
+      override fun setSleepKnockEnabled(enabled: Boolean) {}
 
       override fun setIgnoreFileTags(enabled: Boolean) {}
       override fun onIgnoreFileTagsInfoClick() {}

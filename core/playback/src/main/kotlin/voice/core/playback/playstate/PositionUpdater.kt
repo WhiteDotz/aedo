@@ -1,5 +1,6 @@
 package voice.core.playback.playstate
 
+import androidx.datastore.core.DataStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.zacsweers.metro.Inject
@@ -10,14 +11,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import voice.core.data.repo.BookRepository
+import voice.core.data.sleeptimer.SleepStop
+import voice.core.data.store.SleepStopStore
 import voice.core.featureflag.ExperimentalPlaybackPersistenceQualifier
 import voice.core.featureflag.FeatureFlag
 import voice.core.logging.api.Logger
 import voice.core.playback.di.PlaybackScope
 import voice.core.playback.session.MediaId
 import voice.core.playback.session.toMediaIdOrNull
+import voice.core.sleeptimer.SleepProgressGate
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -30,10 +35,16 @@ class PositionUpdater(
   private val playStateManager: PlayStateManager,
   @ExperimentalPlaybackPersistenceQualifier
   private val experimentalPlaybackPersistenceFeatureFlag: FeatureFlag<Boolean>,
+  private val sleepProgressGate: SleepProgressGate,
+  @SleepStopStore private val sleepStopStore: DataStore<SleepStop?>,
 ) : Player.Listener {
 
   private var player: Player? = null
   private var updateJob: Job? = null
+
+  /** Wall clock of the last tail write; in-memory on purpose, a restart mid-night only costs one write. */
+  @Volatile
+  private var lastSleepTailWriteMs: Long = 0L
 
   fun attachTo(player: Player) {
     this.player?.removeListener(this)
@@ -118,6 +129,11 @@ class PositionUpdater(
   }
 
   private suspend fun persistPosition(snapshot: PositionSnapshot) {
+    val gate = sleepProgressGate.state.value
+    if (!gate.counting) {
+      recordSleepTail(gate.runId, snapshot)
+      return
+    }
     bookRepo.updateBook(snapshot.mediaId.bookId) { content ->
       if (snapshot.mediaId.chapterId in content.chapters) {
         Logger.d("${snapshot.positionMs} is the new position!")
@@ -133,11 +149,50 @@ class PositionUpdater(
     }
   }
 
+  /**
+   * The sleep tail plays but must not move the saved position: the listener is probably asleep, and
+   * "where I am" would jump to the end of a timer nobody heard. The book keeps the last honest
+   * position and the tail writes its own marker, which the playback screen turns into a question
+   * the next day.
+   */
+  private suspend fun recordSleepTail(
+    runId: Long,
+    snapshot: PositionSnapshot,
+  ) {
+    val now = System.currentTimeMillis()
+    val newRun = sleepStopStore.data.first()?.runId != runId
+    if (!newRun && now - lastSleepTailWriteMs < SLEEP_TAIL_WRITE_INTERVAL_MS) return
+    sleepStopStore.updateData { current ->
+      when {
+        // First report of this run: the floor is the position counted a moment ago, which is where
+        // the previous save left the book.
+        current?.runId != runId -> SleepStop(
+          runId = runId,
+          bookId = snapshot.mediaId.bookId.value,
+          chapterId = snapshot.mediaId.chapterId.value,
+          floorPositionMs = snapshot.positionMs,
+          stoppedPositionMs = snapshot.positionMs,
+          stoppedChapterId = snapshot.mediaId.chapterId.value,
+          atEpochMillis = now,
+        )
+        // Same run: only the far end of the tail moves, and only every few seconds (a DataStore
+        // write per second for ten minutes buys nothing).
+        else -> current.copy(
+          stoppedPositionMs = snapshot.positionMs,
+          stoppedChapterId = snapshot.mediaId.chapterId.value,
+        )
+      }
+    }
+    lastSleepTailWriteMs = now
+  }
+
   fun release() {
     player?.removeListener(this)
     updateJob?.cancel()
   }
 }
+
+private const val SLEEP_TAIL_WRITE_INTERVAL_MS = 15_000L
 
 private data class PositionSnapshot(
   val mediaId: MediaId.Chapter,

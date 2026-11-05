@@ -5,7 +5,9 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,8 @@ class SleepTimerImpl internal constructor(
   @SleepTimerPreferenceStore
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
   private val playerController: PlayerController,
+  private val progressGate: SleepProgressGate,
+  private val knockDetector: KnockDetector,
   @FadeOutStore
   private val fadeOutStore: DataStore<Duration>,
   dispatcherProvider: DispatcherProvider,
@@ -79,6 +83,9 @@ class SleepTimerImpl internal constructor(
     lastMode = null
     countedBoundaries.clear()
     _state.value = SleepTimerState.Disabled
+    // A timer that is dropped (by the user, by a stale pause, by the end of the grace window) must
+    // hand progress back: otherwise the tail of a cancelled timer keeps the book frozen in place.
+    progressGate.resumeCounting()
     playerController.setVolume(1F)
   }
 
@@ -101,8 +108,19 @@ class SleepTimerImpl internal constructor(
     _state.value = SleepTimerState.Enabled.WithDuration(left)
     playerController.setVolume(1F)
 
+    val preference = sleepTimerPreferenceStore.data.first()
     val fadeOutDuration = fadeOutStore.data.first()
-    val autoResetEnabled = sleepTimerPreferenceStore.data.first().autoResetEnabled
+    val autoResetEnabled = preference.autoResetEnabled
+    // The last stretch of the timer plays but does not move the saved position: by then the
+    // listener is probably asleep, and "where I am" would otherwise jump to the end of a timer
+    // nobody heard. When the tail is empty (0 % or 0 min) nothing changes.
+    val tail = preference.uncountedTail(duration)
+    var tailStarted = false
+    progressGate.resumeCounting()
+    if (tail >= duration && duration > Duration.ZERO) {
+      tailStarted = true
+      progressGate.stopCounting()
+    }
     var interval = 500.milliseconds
 
     while (left > Duration.ZERO) {
@@ -121,7 +139,14 @@ class SleepTimerImpl internal constructor(
         _state.value = SleepTimerState.Enabled.WithDuration(left)
         playerController.setVolume(1F)
         interval = 500.milliseconds
+        tailStarted = false
+        progressGate.resumeCounting()
         continue
+      }
+      if (!tailStarted && left <= tail) {
+        tailStarted = true
+        Logger.i("Sleep tail started ($tail left): progress is no longer saved")
+        progressGate.stopCounting()
       }
       if (left < fadeOutDuration) {
         interval = 200.milliseconds
@@ -136,21 +161,50 @@ class SleepTimerImpl internal constructor(
 
     playerController.pauseWithRewind(fadeOutDuration)
 
-    val shakeDetected = detectShakeWithTimeout()
+    val woke = awaitWakeSignal(preference)
     playerController.setVolume(1F)
-    if (shakeDetected) {
-      Logger.i("Shake detected, resetting timer")
+    if (woke) {
+      val extension = preference.extensionMinutes.minutes
+      Logger.i("Wake signal detected — extending the sleep timer by $extension")
+      progressGate.resumeCounting()
       playerController.play()
-      startCountdown(duration)
+      startCountdown(extension)
+    } else {
+      // Nobody moved: the night is over. Hand the gate back so the next morning saves normally.
+      progressGate.resumeCounting()
     }
   }
 
-  private suspend fun detectShakeWithTimeout(): Boolean {
-    Logger.d("Waiting $SHAKE_TO_RESET_TIME for shake...")
-    return withTimeoutOrNull(SHAKE_TO_RESET_TIME) {
-      shakeDetector.detect()
+  /**
+   * Waits during the grace window for a shake or a knock and returns true if one arrives. Both
+   * detectors are cancelled the moment the other one wins, so the accelerometer and the microphone
+   * never stay open past the signal.
+   */
+  private suspend fun awaitWakeSignal(preference: SleepTimerPreference): Boolean {
+    if (!preference.shakeEnabled && !preference.knockEnabled) return false
+    if (preference.wakeWindowMinutes <= 0) return false
+    val window = preference.wakeWindowMinutes.coerceIn(
+      SleepTimerPreference.MIN_WAKE_WINDOW_MINUTES,
+      SleepTimerPreference.MAX_WAKE_WINDOW_MINUTES,
+    ).minutes
+    Logger.d("Waiting $window for a shake or a knock...")
+    val detected = withTimeoutOrNull(window) {
+      coroutineScope {
+        val signal = CompletableDeferred<Unit>()
+        val detectors = buildList {
+          if (preference.shakeEnabled) {
+            add(launch { shakeDetector.detect(); signal.complete(Unit) })
+          }
+          if (preference.knockEnabled) {
+            add(launch { knockDetector.detect(); signal.complete(Unit) })
+          }
+        }
+        signal.await()
+        detectors.forEach { it.cancel() }
+      }
       true
-    } ?: false
+    }
+    return detected != null
   }
 
   private fun updateVolume(
@@ -200,8 +254,6 @@ class SleepTimerImpl internal constructor(
   }
 
   internal companion object {
-    val SHAKE_TO_RESET_TIME = 30.seconds
-
     /** Long enough that a normal interruption (door, kettle, phone call) keeps the timer armed. */
     val STALE_PAUSE_TIMEOUT = 30.minutes
   }

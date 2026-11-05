@@ -1,6 +1,7 @@
 package voice.features.playbackScreen
 
 import androidx.compose.runtime.Immutable
+import voice.core.data.ChapterId
 import voice.core.data.PlaybackToolbarAction
 import voice.core.playback.misc.Decibel
 import voice.core.ui.ImmutableFile
@@ -67,6 +68,18 @@ internal sealed interface BookPlayDialogViewState {
 
   @JvmInline
   value class SleepTimer(val viewState: SleepTimerViewState) : BookPlayDialogViewState
+
+  /**
+   * Asked once the morning after a sleep timer ran into its tail. The saved position is the floor
+   * (the last place that counted); the audio itself stopped somewhere deeper.
+   */
+  data class SleepResume(
+    val chapterId: ChapterId,
+    val floorPositionMs: Long,
+    val chapterName: String?,
+    /** When the tail began — roughly when the listener fell asleep. */
+    val asleepAtEpochMillis: Long,
+  ) : BookPlayDialogViewState
 
   data object ToolbarActions : BookPlayDialogViewState
 }

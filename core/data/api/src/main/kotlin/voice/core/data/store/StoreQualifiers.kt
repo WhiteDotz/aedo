@@ -17,6 +17,10 @@ public annotation class SeekTimeStore
 @Qualifier
 public annotation class SleepTimerPreferenceStore
 
+/** Where the last sleep-timer run stopped counting progress; null when there is nothing to ask. */
+@Qualifier
+public annotation class SleepStopStore
+
 @Qualifier
 public annotation class GridModeStore
 

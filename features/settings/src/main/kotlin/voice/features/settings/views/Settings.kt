@@ -68,10 +68,12 @@ import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import voice.core.common.rootGraphAs
 import voice.core.data.GridMode
+import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.ui.VoiceTheme
 import voice.features.settings.SettingsListener
+import voice.features.settings.views.sleeptimer.SleepTailDialog
 import voice.features.settings.SettingsViewEffect
 import voice.features.settings.SettingsViewModel
 import voice.features.settings.SettingsViewState
@@ -310,6 +312,7 @@ private fun Settings(
             SleepTimerCard(
               autoSleepTimer = viewState.autoSleepTimer,
               autoResetEnabled = viewState.sleepTimerAutoResetEnabled,
+              sleep = viewState.sleep,
               listener = listener,
             )
           }
@@ -564,6 +567,52 @@ private fun Dialog(
           listener.setLockscreenSecondaryTextMode(it)
           listener.dismissDialog()
         },
+        onDismiss = listener::dismissDialog,
+      )
+    }
+    SettingsViewState.Dialog.SleepFadeOut -> {
+      TimeSettingDialog(
+        title = stringResource(StringsR.string.pref_sleep_fade_out),
+        currentSeconds = viewState.sleep.fadeOutSeconds,
+        minSeconds = 0,
+        maxSeconds = 120,
+        textPluralRes = StringsR.plurals.seconds,
+        onSecondsConfirm = listener::setSleepFadeOutSeconds,
+        onDismiss = listener::dismissDialog,
+      )
+    }
+    is SettingsViewState.Dialog.SleepTail -> {
+      SleepTailDialog(
+        mode = viewState.sleep.tailMode,
+        countedPercent = viewState.sleep.countedPercent,
+        uncountedMinutes = viewState.sleep.uncountedMinutes,
+        onConfirm = { mode, percent, minutes ->
+          listener.setSleepTailMode(mode)
+          listener.setSleepTailCountedPercent(percent)
+          listener.setSleepTailUncountedMinutes(minutes)
+        },
+        onDismiss = listener::dismissDialog,
+      )
+    }
+    SettingsViewState.Dialog.SleepWakeWindow -> {
+      TimeSettingDialog(
+        title = stringResource(StringsR.string.pref_sleep_wake_window),
+        currentSeconds = viewState.sleep.wakeWindowMinutes,
+        minSeconds = SleepTimerPreference.MIN_WAKE_WINDOW_MINUTES,
+        maxSeconds = SleepTimerPreference.MAX_WAKE_WINDOW_MINUTES,
+        textPluralRes = StringsR.plurals.minutes,
+        onSecondsConfirm = listener::setSleepWakeWindowMinutes,
+        onDismiss = listener::dismissDialog,
+      )
+    }
+    SettingsViewState.Dialog.SleepExtension -> {
+      TimeSettingDialog(
+        title = stringResource(StringsR.string.pref_sleep_extension),
+        currentSeconds = viewState.sleep.extensionMinutes,
+        minSeconds = SleepTimerPreference.MIN_EXTENSION_MINUTES,
+        maxSeconds = SleepTimerPreference.MAX_EXTENSION_MINUTES,
+        textPluralRes = StringsR.plurals.minutes,
+        onSecondsConfirm = listener::setSleepExtensionMinutes,
         onDismiss = listener::dismissDialog,
       )
     }

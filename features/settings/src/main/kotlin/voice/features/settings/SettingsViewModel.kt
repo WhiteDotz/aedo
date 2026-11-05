@@ -24,6 +24,8 @@ import voice.core.data.MediaButtonClickAction
 import voice.core.data.ThemeMode
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.data.sleeptimer.SleepZoneMode
+import voice.core.data.store.FadeOutStore
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.BooksPerRowStore
 import voice.core.data.store.ExperimentalPlaybackPersistenceStore
@@ -45,7 +47,9 @@ import voice.navigation.Origin
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.LocalTime
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @Inject
 class SettingsViewModel(
@@ -63,6 +67,8 @@ class SettingsViewModel(
   private val booksPerRowStore: DataStore<Int>,
   @SleepTimerPreferenceStore
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
+  @FadeOutStore
+  private val fadeOutStore: DataStore<Duration>,
   @FolderPickerInSettingsFeatureFlagQualifier
   private val folderPickerInSettingsFeatureFlag: FeatureFlag<Boolean>,
   @MediaButtonDoubleClickHandlerStore
@@ -115,6 +121,7 @@ class SettingsViewModel(
       initial = false,
     )
     val ignoreFileTags by remember { ignoreFileTagsStore.data }.collectAsState(initial = false)
+    val fadeOut by remember { fadeOutStore.data }.collectAsState(initial = 10.seconds)
     return SettingsViewState(
       themeMode = themeMode,
       seekTimeInSeconds = seekTime,
@@ -139,6 +146,16 @@ class SettingsViewModel(
       lockscreenSecondaryTextMode = lockscreenSecondaryTextMode,
       experimentalPlaybackPersistenceEnabled = experimentalPlaybackPersistenceEnabled,
       sleepTimerAutoResetEnabled = autoSleepTimer.autoResetEnabled,
+      sleep = SettingsViewState.SleepSettingsViewState(
+        fadeOutSeconds = fadeOut.inWholeSeconds.toInt(),
+        tailMode = autoSleepTimer.zoneMode,
+        countedPercent = autoSleepTimer.zoneCountedPercent,
+        uncountedMinutes = autoSleepTimer.zoneUncountedMinutes,
+        wakeWindowMinutes = autoSleepTimer.wakeWindowMinutes,
+        extensionMinutes = autoSleepTimer.extensionMinutes,
+        shakeEnabled = autoSleepTimer.shakeEnabled,
+        knockEnabled = autoSleepTimer.knockEnabled,
+      ),
       ignoreFileTags = ignoreFileTags,
     )
   }
@@ -342,6 +359,101 @@ class SettingsViewModel(
     dialog.value = SettingsViewState.Dialog.SleepTimerAutoResetInfo
   }
 
+  override fun onSleepFadeOutClick() {
+    dialog.value = SettingsViewState.Dialog.SleepFadeOut
+  }
+
+  override fun setSleepFadeOutSeconds(seconds: Int) {
+    scope.launch {
+      fadeOutStore.updateData { seconds.coerceIn(0, MAX_FADE_OUT_SECONDS).seconds }
+    }
+  }
+
+  override fun onSleepTailClick() {
+    scope.launch {
+      val mode = sleepTimerPreferenceStore.data.first().zoneMode
+      dialog.value = SettingsViewState.Dialog.SleepTail(mode)
+    }
+  }
+
+  override fun setSleepTailMode(mode: SleepZoneMode) {
+    scope.launch {
+      sleepTimerPreferenceStore.updateData { it.copy(zoneMode = mode) }
+    }
+  }
+
+  override fun setSleepTailCountedPercent(percent: Int) {
+    scope.launch {
+      sleepTimerPreferenceStore.updateData {
+        it.copy(
+          zoneCountedPercent = percent.coerceIn(
+            SleepTimerPreference.MIN_COUNTED_PERCENT,
+            SleepTimerPreference.MAX_COUNTED_PERCENT,
+          ),
+        )
+      }
+    }
+  }
+
+  override fun setSleepTailUncountedMinutes(minutes: Int) {
+    scope.launch {
+      sleepTimerPreferenceStore.updateData {
+        it.copy(
+          zoneUncountedMinutes = minutes.coerceIn(
+            SleepTimerPreference.MIN_UNCOUNTED_MINUTES,
+            SleepTimerPreference.MAX_UNCOUNTED_MINUTES,
+          ),
+        )
+      }
+    }
+  }
+
+  override fun onSleepWakeWindowClick() {
+    dialog.value = SettingsViewState.Dialog.SleepWakeWindow
+  }
+
+  override fun setSleepWakeWindowMinutes(minutes: Int) {
+    scope.launch {
+      sleepTimerPreferenceStore.updateData {
+        it.copy(
+          wakeWindowMinutes = minutes.coerceIn(
+            SleepTimerPreference.MIN_WAKE_WINDOW_MINUTES,
+            SleepTimerPreference.MAX_WAKE_WINDOW_MINUTES,
+          ),
+        )
+      }
+    }
+  }
+
+  override fun onSleepExtensionClick() {
+    dialog.value = SettingsViewState.Dialog.SleepExtension
+  }
+
+  override fun setSleepExtensionMinutes(minutes: Int) {
+    scope.launch {
+      sleepTimerPreferenceStore.updateData {
+        it.copy(
+          extensionMinutes = minutes.coerceIn(
+            SleepTimerPreference.MIN_EXTENSION_MINUTES,
+            SleepTimerPreference.MAX_EXTENSION_MINUTES,
+          ),
+        )
+      }
+    }
+  }
+
+  override fun setSleepShakeEnabled(enabled: Boolean) {
+    scope.launch {
+      sleepTimerPreferenceStore.updateData { it.copy(shakeEnabled = enabled) }
+    }
+  }
+
+  override fun setSleepKnockEnabled(enabled: Boolean) {
+    scope.launch {
+      sleepTimerPreferenceStore.updateData { it.copy(knockEnabled = enabled) }
+    }
+  }
+
   override fun setIgnoreFileTags(enabled: Boolean) {
     dialog.value = SettingsViewState.Dialog.IgnoreFileTagsConfirm(enabled)
   }
@@ -363,6 +475,8 @@ class SettingsViewModel(
 }
 
 private fun String.urlEncoded(): String = URLEncoder.encode(this, StandardCharsets.UTF_8.name())
+
+private const val MAX_FADE_OUT_SECONDS = 120
 
 private const val IDEAS_URL = "https://github.com/whitedotx/audiolibros/discussions/categories/ideas"
 private const val BUG_REPORT_URL = "https://github.com/whitedotx/audiolibros/issues/new"

@@ -1,5 +1,6 @@
 package voice.core.playback.playstate
 
+import androidx.datastore.core.DataStore
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -10,6 +11,9 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -20,7 +24,9 @@ import voice.core.data.BookId
 import voice.core.data.Chapter
 import voice.core.data.ChapterId
 import voice.core.data.repo.BookRepository
+import voice.core.data.sleeptimer.SleepStop
 import voice.core.featureflag.MemoryFeatureFlag
+import voice.core.sleeptimer.SleepProgressGate
 import voice.core.playback.session.MediaId
 import voice.core.playback.session.search.book
 import java.time.Instant
@@ -38,7 +44,7 @@ class PositionUpdaterTest {
       playState = PlayStateManager.PlayState.Playing
     }
     val player = player(mediaItem(BookId("book"), ChapterId("chapter")), positionMs = { 1_000L })
-    val updater = PositionUpdater(repo, this, playStateManager, featureFlag)
+    val updater = PositionUpdater(repo, this, playStateManager, featureFlag, FakeGate(), MemorySleepStopStore())
 
     updater.attachTo(player)
     runCurrent()
@@ -79,6 +85,8 @@ class PositionUpdaterTest {
       this,
       PlayStateManager(),
       MemoryFeatureFlag(false),
+      FakeGate(),
+      MemorySleepStopStore(),
     )
     updater.attachTo(player(newItem, positionMs = { 1_200L }))
 
@@ -109,6 +117,8 @@ class PositionUpdaterTest {
       this,
       PlayStateManager(),
       MemoryFeatureFlag(false),
+      FakeGate(),
+      MemorySleepStopStore(),
     )
     updater.attachTo(player(mediaItem(book.id, book.currentChapter.id)) { positionMs })
 
@@ -118,6 +128,63 @@ class PositionUpdaterTest {
 
     saved.positionInChapter shouldBe 1_000L
     updater.release()
+  }
+
+  @Test
+  fun `the sleep tail records a floor instead of moving the saved position`() = runTest {
+    val book = testBook("night")
+    var saved = book.content
+    val repo = mockk<BookRepository> {
+      coEvery { updateBook(book.id, any()) } answers {
+        saved = secondArg<(BookContent) -> BookContent>()(saved)
+      }
+    }
+    val gate = FakeGate()
+    val stops = MemorySleepStopStore()
+    val playStateManager = PlayStateManager().apply {
+      playState = PlayStateManager.PlayState.Playing
+    }
+    val updater = PositionUpdater(repo, this, playStateManager, MemoryFeatureFlag(false), gate, stops)
+    updater.attachTo(player(mediaItem(book.id, book.currentChapter.id), positionMs = { 5_000L }))
+    runCurrent()
+    advanceTimeBy(1_001L)
+    runCurrent()
+    saved.positionInChapter shouldBe 5_000L
+
+    gate.stopCounting()
+    advanceTimeBy(2_001L)
+    runCurrent()
+
+    // the book keeps the last honest position ...
+    saved.positionInChapter shouldBe 5_000L
+    // ... and the tail leaves its own marker for the morning question
+    stops.data.value?.floorPositionMs shouldBe 5_000L
+    stops.data.value?.bookId shouldBe book.id.value
+    updater.release()
+  }
+}
+
+private class FakeGate : SleepProgressGate {
+  private val _state = MutableStateFlow(SleepProgressGate.State(counting = true, runId = 0L))
+  override val state: StateFlow<SleepProgressGate.State> = _state.asStateFlow()
+
+  override fun stopCounting() {
+    _state.value = SleepProgressGate.State(counting = false, runId = _state.value.runId + 1)
+  }
+
+  override fun resumeCounting() {
+    _state.value = _state.value.copy(counting = true)
+  }
+}
+
+private class MemorySleepStopStore(initial: SleepStop? = null) : DataStore<SleepStop?> {
+  private val state = MutableStateFlow(initial)
+  override val data = state.asStateFlow()
+
+  override suspend fun updateData(transform: suspend (t: SleepStop?) -> SleepStop?): SleepStop? {
+    val updated = transform(state.value)
+    state.value = updated
+    return updated
   }
 }
 

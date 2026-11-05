@@ -5,6 +5,7 @@ import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.ThemeMode
+import voice.core.data.sleeptimer.SleepZoneMode
 import java.time.LocalTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -25,6 +26,7 @@ data class SettingsViewState(
   val lockscreenSecondaryTextMode: LockscreenSecondaryTextMode,
   val experimentalPlaybackPersistenceEnabled: Boolean,
   val sleepTimerAutoResetEnabled: Boolean,
+  val sleep: SleepSettingsViewState,
   val ignoreFileTags: Boolean,
 ) {
 
@@ -38,6 +40,10 @@ data class SettingsViewState(
     data object LockscreenSliderMode : Dialog
     data object LockscreenSecondaryTextMode : Dialog
     data object SleepTimerAutoResetInfo : Dialog
+    data object SleepFadeOut : Dialog
+    data class SleepTail(val mode: SleepZoneMode) : Dialog
+    data object SleepWakeWindow : Dialog
+    data object SleepExtension : Dialog
     data object ExperimentalPlaybackPersistenceInfo : Dialog
     data object IgnoreFileTagsInfo : Dialog
     data class IgnoreFileTagsConfirm(val newValue: Boolean) : Dialog
@@ -61,10 +67,22 @@ data class SettingsViewState(
         lockscreenSecondaryTextMode = LockscreenSecondaryTextMode.CHAPTER,
         experimentalPlaybackPersistenceEnabled = false,
         sleepTimerAutoResetEnabled = true,
+        sleep = SleepSettingsViewState(),
         ignoreFileTags = false,
       )
     }
   }
+
+  data class SleepSettingsViewState(
+    val fadeOutSeconds: Int = 10,
+    val tailMode: SleepZoneMode = SleepZoneMode.PERCENT,
+    val countedPercent: Int = 70,
+    val uncountedMinutes: Int = 10,
+    val wakeWindowMinutes: Int = 5,
+    val extensionMinutes: Int = 5,
+    val shakeEnabled: Boolean = true,
+    val knockEnabled: Boolean = false,
+  )
 
   data class AutoSleepTimerViewState(
     val enabled: Boolean,

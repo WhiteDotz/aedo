@@ -23,13 +23,16 @@ import org.junit.BeforeClass
 import org.junit.Test
 import voice.core.common.DispatcherProvider
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.data.sleeptimer.SleepZoneMode
 import voice.core.logging.api.LogWriter
 import voice.core.logging.api.Logger
 import voice.core.playback.PlayerController
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.sleeptimer.KnockDetector
 import voice.core.sleeptimer.ShakeDetector
 import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerImpl
+import voice.core.sleeptimer.SleepProgressGateImpl
 import voice.core.sleeptimer.SleepTimerMode
 import voice.core.sleeptimer.SleepTimerState
 import kotlin.time.Duration.Companion.minutes
@@ -46,12 +49,25 @@ private class TestShakeDetector : ShakeDetector {
   }
 }
 
+private class TestKnockDetector : KnockDetector {
+  private val knocks = Channel<Unit>(capacity = Channel.UNLIMITED)
+  override suspend fun detect() {
+    knocks.receive()
+  }
+
+  fun knock() {
+    knocks.trySend(Unit)
+  }
+}
+
 class SleepTimerImplTest {
 
   private val playStateManager = PlayStateManager().apply {
     playState = PlayStateManager.PlayState.Playing
   }
   private val shakeDetector = TestShakeDetector()
+  private val knockDetector = TestKnockDetector()
+  private val progressGate = SleepProgressGateImpl()
   private val sleepTimerPreferenceStore = MemoryDataStore(SleepTimerPreference.Default)
   private val setVolumeSlots = mutableListOf<Float>()
   private val playerController = mockk<PlayerController> {
@@ -79,6 +95,8 @@ class SleepTimerImplTest {
       shakeDetector,
       sleepTimerPreferenceStore,
       playerController,
+      progressGate,
+      knockDetector,
       fadeOutStore,
       dispatcherProvider,
     )
@@ -177,29 +195,62 @@ class SleepTimerImplTest {
   }
 
   @Test
+  fun `progress stops counting when the tail begins and comes back after the timer`() = testScope.runTest {
+    sleepTimerPreferenceStore.updateData {
+      it.copy(zoneMode = SleepZoneMode.PERCENT, zoneCountedPercent = 50, shakeEnabled = false)
+    }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+
+    advanceTimeBy(3.seconds)
+    runCurrent()
+    progressGate.state.value.counting shouldBe true
+
+    advanceTimeBy(3.seconds)
+    runCurrent()
+    // 6 of 10 seconds in: the last half is the tail
+    progressGate.state.value.counting shouldBe false
+
+    advanceTimeBy(5.seconds)
+    runCurrent()
+    // once the night is over the position may be saved again
+    progressGate.state.value.counting shouldBe true
+  }
+
+  @Test
+  fun `a tail of zero keeps every second counted`() = testScope.runTest {
+    sleepTimerPreferenceStore.updateData {
+      it.copy(zoneMode = SleepZoneMode.PERCENT, zoneCountedPercent = 100, shakeEnabled = false)
+    }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(30.seconds))
+
+    advanceTimeBy(20.seconds)
+    runCurrent()
+    progressGate.state.value.counting shouldBe true
+  }
+
+  @Test
   fun shake_does_not_cancel_second_countdown_after_window() = testScope.runTest {
-    // Use a LONG duration so we can observe behavior across the 30s window
-    val longDuration = SleepTimerImpl.SHAKE_TO_RESET_TIME * 2
+    val longDuration = 4.minutes
+    val extension = SleepTimerPreference.Default.extensionMinutes.minutes
 
     sleepTimer.enable(SleepTimerMode.TimedWithDuration(longDuration))
 
-    // 1) Let the first countdown finish and enter the shake window
+    // 1) Let the first countdown finish and enter the wake window
     advanceTimeBy(longDuration + 1.seconds)
     runCurrent()
     coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
     sleepTimer.state.value shouldBe SleepTimerState.Disabled
 
-    // 2) Trigger the shake → a new countdown should start independently of the old timeout
+    // 2) A shake now ADDS the configured interval instead of repeating the whole timer
     shakeDetector.shake()
     runCurrent()
     verify(exactly = 1) { playerController.play() }
-    sleepTimer.state.value shouldBe SleepTimerState.Enabled.WithDuration(longDuration)
+    sleepTimer.state.value shouldBe SleepTimerState.Enabled.WithDuration(extension)
 
-    // 3) Advance past the original 30s shake window and allow the second countdown to finish
-    advanceTimeBy(SleepTimerImpl.SHAKE_TO_RESET_TIME + longDuration + 2.seconds)
+    // 3) The extension countdown finishes on its own
+    advanceTimeBy(extension + 2.seconds)
     runCurrent()
 
-    // The second countdown should complete normally
     coVerify(exactly = 2) { playerController.pauseWithRewind(any()) }
     sleepTimer.state.value shouldBe SleepTimerState.Disabled
   }

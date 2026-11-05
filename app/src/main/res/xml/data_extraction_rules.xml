@@ -67,6 +67,12 @@
         <exclude
             domain="file"
             path="datastore/openListeningSession.tmp" />
+        <exclude
+            domain="file"
+            path="datastore/sleepStop" />
+        <exclude
+            domain="file"
+            path="datastore/sleepStop.tmp" />
     </cloud-backup>
     <device-transfer>
         <include
@@ -138,5 +144,11 @@
         <exclude
             domain="file"
             path="datastore/openListeningSession.tmp" />
+        <exclude
+            domain="file"
+            path="datastore/sleepStop" />
+        <exclude
+            domain="file"
+            path="datastore/sleepStop.tmp" />
     </device-transfer>
 </data-extraction-rules>
