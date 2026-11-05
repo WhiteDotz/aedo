@@ -3,6 +3,8 @@ package voice.features.bookOverview.overview
 import voice.core.data.BookId
 import voice.core.data.remote.DownloadState
 import voice.core.data.remote.RemoteBook
+import voice.core.ui.ImmutableFile
+import java.io.File
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -39,10 +41,14 @@ private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
 private fun decode(value: String): String = URLDecoder.decode(value, "UTF-8")
 
-internal fun RemoteBook.toItemViewState(progress: Float?): BookOverviewItemViewState = BookOverviewItemViewState(
+internal fun RemoteBook.toItemViewState(
+  progress: Float?,
+  cover: File?,
+): BookOverviewItemViewState = BookOverviewItemViewState(
   name = displayName,
   author = null,
-  cover = null,
+  // the artwork cached from the server: the same card once the audio is downloaded, only the badge differs
+  cover = cover?.let(::ImmutableFile),
   progress = 0f,
   id = remoteBookId(sourceId, relativePath),
   remainingTime = "",

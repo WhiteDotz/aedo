@@ -85,7 +85,11 @@ internal fun BookshelfBook(
       if (book.finished) {
         CompletedMedal(size = if (compact) 24.dp else 32.dp, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
       }
-      book.remote?.let { RemoteBadge(it, Modifier.align(Alignment.Center).size(if (compact) 24.dp else 32.dp)) }
+      // With artwork the state rides in a corner; without it the state is the figure inside the jacket.
+      val remote = book.remote
+      if (remote != null && book.cover != null) {
+        RemoteBadge(remote, Modifier.align(Alignment.BottomEnd).padding(6.dp).size(if (compact) 22.dp else 28.dp))
+      }
     }
     Column(detailsModifier) {
       Spacer(Modifier.height(8.dp))
@@ -198,12 +202,21 @@ internal fun BookshelfCover(
         .clip(jacketShape)
         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
-      Icon(
-        imageVector = Icons.Outlined.Book,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.align(Alignment.Center).size(48.dp),
-      )
+      // Sits under the artwork: only a book without a cover shows it, and a server book shows its download state.
+      val remote = book.remote
+      if (remote != null) {
+        RemoteStateFigure(
+          remote = remote,
+          modifier = Modifier.align(Alignment.Center).size(if (compact) 32.dp else 44.dp),
+        )
+      } else {
+        Icon(
+          imageVector = Icons.Outlined.Book,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.align(Alignment.Center).size(48.dp),
+        )
+      }
       AsyncImage(
         model = book.cover?.file,
         contentDescription = null,

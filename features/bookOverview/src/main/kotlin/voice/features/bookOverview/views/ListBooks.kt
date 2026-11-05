@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,12 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Downloading
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -196,6 +192,7 @@ internal fun ListBookRow(
         CoverImage(
           bookId = book.id,
           cover = book.cover,
+          remote = book.remote,
           sharedTransitionScope = sharedTransitionScope,
         )
 
@@ -284,22 +281,37 @@ internal fun BookOverviewItemViewState.statusLabel(): String {
 private fun CoverImage(
   bookId: BookId,
   cover: ImmutableFile?,
+  remote: RemoteItemState?,
   sharedTransitionScope: SharedTransitionScope?,
 ) {
   val startPadding = 16.dp
   val endPadding = 16.dp
-  AsyncImage(
-    modifier = Modifier
+  val shape = RoundedCornerShape(topStart = startPadding, bottomStart = startPadding, topEnd = endPadding, bottomEnd = endPadding)
+  Box(
+    Modifier
       .padding(top = 8.dp, start = 8.dp, bottom = 8.dp)
-      .size(76.dp)
-      .sharedBookCover(bookId, sharedTransitionScope)
-      .clip(RoundedCornerShape(topStart = startPadding, bottomStart = startPadding, topEnd = endPadding, bottomEnd = endPadding)),
-    model = cover?.file,
-    placeholder = painterResource(id = UiR.drawable.album_art),
-    error = painterResource(id = UiR.drawable.album_art),
-    contentScale = ContentScale.Crop,
-    contentDescription = null,
-  )
+      .size(76.dp),
+  ) {
+    if (cover == null && remote != null) {
+      // no artwork anywhere yet: the download state is the figure, not a record cover under a cloud icon
+      RemoteStateFigure(remote, Modifier.fillMaxSize().clip(shape).padding(12.dp))
+    } else {
+      AsyncImage(
+        modifier = Modifier
+          .fillMaxSize()
+          .clip(shape)
+          .sharedBookCover(bookId, sharedTransitionScope),
+        model = cover?.file,
+        placeholder = painterResource(id = UiR.drawable.album_art),
+        error = painterResource(id = UiR.drawable.album_art),
+        contentScale = ContentScale.Crop,
+        contentDescription = null,
+      )
+    }
+    if (remote != null && cover != null) {
+      RemoteBadge(remote, Modifier.align(Alignment.BottomEnd).padding(4.dp).size(26.dp))
+    }
+  }
 }
 
 @Composable
@@ -342,22 +354,4 @@ internal fun RemoteItemState.statusLabel(): String = when (state) {
   DownloadState.Downloading -> stringResource(StringsR.string.remote_downloading_status, ((progress ?: 0f) * 100).toInt())
   DownloadState.Downloaded -> ""
   DownloadState.Failed -> stringResource(StringsR.string.remote_download_failed)
-}
-
-/** The cloud badge a server-only book carries on its cover. */
-@Composable
-internal fun RemoteBadge(
-  remote: RemoteItemState,
-  modifier: Modifier = Modifier,
-) {
-  Icon(
-    imageVector = when (remote.state) {
-      DownloadState.Downloading, DownloadState.Queued -> Icons.Outlined.Downloading
-      DownloadState.Failed -> Icons.Outlined.CloudOff
-      else -> Icons.Outlined.CloudDownload
-    },
-    contentDescription = remote.statusLabel(),
-    tint = MaterialTheme.colorScheme.primary,
-    modifier = modifier,
-  )
 }

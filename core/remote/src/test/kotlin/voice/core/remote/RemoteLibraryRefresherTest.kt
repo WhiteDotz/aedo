@@ -34,7 +34,8 @@ class RemoteLibraryRefresherTest {
   private val now = Instant.parse("2026-10-18T23:00:00Z")
   private val missingDir = File(System.getProperty("java.io.tmpdir"), "refresher-${UUID.randomUUID()}")
   private val downloadsRoot = mockk<DownloadsRoot> { every { sourceDir(any()) } returns missingDir }
-  private val refresher = RemoteLibraryRefresher(sources, books, crawler, credentials, downloadsRoot)
+  private val covers = mockk<RemoteCoverCache>(relaxUnitFun = true)
+  private val refresher = RemoteLibraryRefresher(sources, books, crawler, credentials, downloadsRoot, covers)
 
   init {
     coEvery { sources.get("src1") } returns source

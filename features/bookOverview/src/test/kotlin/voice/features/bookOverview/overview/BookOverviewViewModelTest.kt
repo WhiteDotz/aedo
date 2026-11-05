@@ -28,6 +28,7 @@ import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
 import voice.core.playback.overlay
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.remote.RemoteCoverCache
 import voice.core.scanner.DeviceHasStoragePermissionBug
 import voice.core.scanner.MediaScanTrigger
 import voice.core.search.BookSearch
@@ -78,6 +79,7 @@ class BookOverviewViewModelTest {
       remoteBookRepo = mockk { every { flow() } returns MutableStateFlow(emptyList()) },
       downloadScheduler = mockk(),
       downloadProgress = mockk { every { flow() } returns kotlinx.coroutines.flow.flowOf(emptyMap()) },
+      coverCache = mockk<RemoteCoverCache> { every { fileFor(any()) } returns null },
     )
 
     backgroundScope.launchMolecule(RecompositionMode.Immediate) {

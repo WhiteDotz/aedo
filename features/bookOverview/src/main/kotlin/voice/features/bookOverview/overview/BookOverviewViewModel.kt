@@ -19,8 +19,10 @@ import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import voice.core.common.RetainedViewModel
 import voice.core.common.comparator.sortedNaturally
 import voice.core.data.Book
@@ -44,6 +46,7 @@ import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
 import voice.core.playback.overlay
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.remote.RemoteCoverCache
 import voice.core.remote.download.DownloadProgressObserver
 import voice.core.remote.download.DownloadScheduler
 import voice.core.scanner.DeviceHasStoragePermissionBug
@@ -53,6 +56,7 @@ import voice.features.bookOverview.di.BookOverviewScope
 import voice.features.bookOverview.search.BookSearchViewState
 import voice.navigation.Destination
 import voice.navigation.Navigator
+import java.io.File
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 
@@ -83,14 +87,23 @@ class BookOverviewViewModel(
   private val remoteBookRepo: RemoteBookRepo,
   private val downloadScheduler: DownloadScheduler,
   private val downloadProgress: DownloadProgressObserver,
+  private val coverCache: RemoteCoverCache,
 ) : RetainedViewModel() {
   private var searchActive by mutableStateOf(false)
   private var query by mutableStateOf("")
+
+  /** Bumped when [RemoteCoverCache.ensureAll] added covers the library had not seen yet. */
+  private var coversRevision by mutableStateOf(0)
 
   fun attach() {
     // Every navigation back to the library re-enters composition and lands here. Skip the full
     // SAF re-walk when a scan completed recently; folder changes and restores scan explicitly.
     mediaScanner.scan(skipIfCompletedWithin = ENTRY_SCAN_COOLDOWN)
+    // The covers of server books live in the app cache: refill what the system evicted, off the main thread, and
+    // let each card redraw as its artwork lands instead of waiting for the whole library.
+    scope.launch {
+      coverCache.ensureAll { coversRevision++ }
+    }
   }
 
   @Composable
@@ -119,6 +132,14 @@ class BookOverviewViewModel(
     val organisation = remember { organisationRepo.flow() }.collectAsState(initial = null).value
     val remoteBooks = remember { remoteBookRepo.flow() }.collectAsState(initial = emptyList()).value
     val progress = remember { downloadProgress.flow() }.collectAsState(initial = emptyMap()).value
+    // The artwork cached for a book that is still on a server; the existence check is I/O, so never in composition.
+    val remoteCovers by produceState(initialValue = emptyMap<Pair<String, String>, File>(), remoteBooks, coversRevision) {
+      value = withContext(Dispatchers.IO) {
+        remoteBooks.mapNotNull { book ->
+          coverCache.fileFor(book)?.let { (book.sourceId to book.relativePath) to it }
+        }.toMap()
+      }
+    }
     // Show the saved layout on the first populated frame, without a two-to-three-column shuffle.
     if (gridMode == null || books == null || booksPerRow == null || organisation == null) return BookOverviewViewState.Loading
     val noBooks = !scannerActive && books.isEmpty() && remoteBooks.isEmpty()
@@ -126,7 +147,10 @@ class BookOverviewViewModel(
     val cloudItems = remoteBooks
       .filter { it.state != DownloadState.Downloaded }
       .sortedBy { it.displayName.lowercase() }
-      .map { remote -> remote.toItemViewState(progress[remote.sourceId to remote.relativePath]?.fraction) }
+      .map { remote ->
+        val key = remote.sourceId to remote.relativePath
+        remote.toItemViewState(progress[key]?.fraction, remoteCovers[key])
+      }
 
     val layoutMode = when (gridMode) {
       GridMode.LIST -> BookOverviewLayoutMode.List

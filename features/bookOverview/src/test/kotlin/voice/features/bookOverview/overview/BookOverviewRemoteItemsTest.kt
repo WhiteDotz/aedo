@@ -37,6 +37,7 @@ import voice.core.data.repo.internals.dao.RecentBookSearchDao
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.playback.PlayerController
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.remote.RemoteCoverCache
 import voice.core.remote.download.DownloadProgressObserver
 import voice.core.remote.download.DownloadScheduler
 import voice.core.scanner.DeviceHasStoragePermissionBug
@@ -91,6 +92,7 @@ class BookOverviewRemoteItemsTest {
     },
     downloadScheduler = scheduler,
     downloadProgress = mockk<DownloadProgressObserver> { every { flow() } returns flowOf(emptyMap()) },
+    coverCache = mockk<RemoteCoverCache> { every { fileFor(any()) } returns null },
   )
 
   @Test

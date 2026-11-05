@@ -52,14 +52,22 @@ public class RemoteLibraryCrawler(private val client: WebDavClient) {
     val visible = children.filterNot { it.isHidden() || it.isCollection }
     val audio = visible.filter { isSupportedAudioFileName(it.name) }.sortedBy { it.name }
     if (audio.isEmpty()) return null
+    val cover = visible.firstOrNull { it.name.substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS }
     return RemoteBook(
       sourceId = source.id,
       relativePath = folder.name,
       displayName = RemoteNames.displayName(folder.name),
       files = audio.map { it.toRemoteFile() },
-      coverPath = visible.firstOrNull { it.name.substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS }?.name,
+      coverPath = cover?.name,
+      coverVersion = cover?.version(),
       seenAt = now,
     )
+  }
+
+  /** Changes whenever the artwork does, so the cached cover can be told apart from the old one. */
+  private fun DavEntry.version(): String? {
+    if (sizeBytes == null && modifiedAt == null) return null
+    return "${sizeBytes ?: 0}-${modifiedAt?.toEpochMilli() ?: 0}"
   }
 
   private fun DavEntry.isHidden(): Boolean = name.startsWith(".")

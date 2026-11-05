@@ -224,25 +224,33 @@ internal fun GridBook(
     Column(
       modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
     ) {
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .aspectRatio(4f / 3f)
-          .clip(MaterialTheme.shapes.large)
-          .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center,
-      ) {
-        AsyncImage(
+      // The artwork is clipped, its corner marks are not: a medal or a badge cut by the rounded corner reads as a bug.
+      Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f)) {
+        val remote = book.remote
+        Box(
           modifier = Modifier
             .fillMaxSize()
-            .sharedBookCover(book.id, sharedTransitionScope)
-            .clip(MaterialTheme.shapes.large),
-          contentScale = ContentScale.Crop,
-          model = book.cover?.file,
-          placeholder = painterResource(id = UiR.drawable.album_art),
-          error = painterResource(id = UiR.drawable.album_art),
-          contentDescription = null,
-        )
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+          contentAlignment = Alignment.Center,
+        ) {
+          if (book.cover == null && remote != null) {
+            // no artwork on the server either: the download state is the figure, not a record cover under a cloud
+            RemoteStateFigure(remote, Modifier.align(Alignment.Center).size(56.dp))
+          } else {
+            AsyncImage(
+              modifier = Modifier
+                .fillMaxSize()
+                .sharedBookCover(book.id, sharedTransitionScope)
+                .clip(MaterialTheme.shapes.large),
+              contentScale = ContentScale.Crop,
+              model = book.cover?.file,
+              placeholder = painterResource(id = UiR.drawable.album_art),
+              error = painterResource(id = UiR.drawable.album_art),
+              contentDescription = null,
+            )
+          }
+        }
         if (book.finished) {
           CompletedMedal(
             size = 36.dp,
@@ -251,7 +259,9 @@ internal fun GridBook(
               .padding(6.dp),
           )
         }
-        book.remote?.let { RemoteBadge(it, Modifier.align(Alignment.Center).size(40.dp)) }
+        if (remote != null && book.cover != null) {
+          RemoteBadge(remote, Modifier.align(Alignment.BottomEnd).padding(6.dp).size(32.dp))
+        }
       }
 
       Spacer(Modifier.height(4.dp))

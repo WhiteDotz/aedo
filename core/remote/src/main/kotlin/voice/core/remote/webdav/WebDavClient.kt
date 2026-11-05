@@ -82,6 +82,25 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
     response
   }
 
+  /** Bytes [from]..[to] of the file at [url] (`Range`), the caller closes the response. */
+  public suspend fun getRange(
+    url: HttpUrl,
+    credentials: WebDavCredentials?,
+    from: Long,
+    to: Long,
+  ): Response = withContext(Dispatchers.IO) {
+    val request = request(url, credentials)
+      .get()
+      .header("Range", "bytes=$from-$to")
+      .build()
+    val response = okHttpClient.newCall(request).executeAsync()
+    if (response.code != 200 && response.code != 206) {
+      response.close()
+      throw WebDavException(response.code, "GET $url")
+    }
+    response
+  }
+
   /** The text at [url], or null when the server has no such file (404). */
   public suspend fun getText(
     url: HttpUrl,
