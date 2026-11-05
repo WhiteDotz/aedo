@@ -11,23 +11,25 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import voice.core.logging.api.Logger
 import voice.core.playback.R as PlaybackR
 import voice.core.strings.R as StringsR
 
 /**
- * Holds the microphone open for the few minutes after a sleep timer runs out, looking for the
- * knocks that mean "I am still awake". A separate foreground service and not the playback one: the
- * microphone is only open while this notice is visible, and Android 14+ requires a service with the
- * `microphone` type before a background app may record anything at all.
+ * Holds the microphone service for the sleep timer, in two steps.
+ *
+ * [ACTION_PREPARE] runs while the app is still visible — Android 14+ refuses to start a microphone foreground
+ * service from the background, and by the time the timer fires the screen is off. [ACTION_LISTEN] only starts
+ * reading frames once the timer runs out, so the microphone itself is open for the grace window, not all night.
  */
 class SleepWakeService : Service() {
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  private var captureJob: Job? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -36,6 +38,22 @@ class SleepWakeService : Service() {
     flags: Int,
     startId: Int,
   ): Int {
+    return when (intent?.action) {
+      ACTION_LISTEN -> {
+        if (!enterForeground()) return START_NOT_STICKY
+        startCapture()
+        START_NOT_STICKY
+      }
+      else -> {
+        // Prepared, not listening yet: the notification says so and no frame is read.
+        if (!enterForeground()) return START_NOT_STICKY
+        START_NOT_STICKY
+      }
+    }
+  }
+
+  /** @return false when Android refuses the microphone type; the timer must survive that. */
+  private fun enterForeground(): Boolean {
     createChannel()
     val notification = NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(PlaybackR.drawable.ic_notification)
@@ -49,17 +67,27 @@ class SleepWakeService : Service() {
     } else {
       0
     }
-    ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+    return try {
+      ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+      true
+    } catch (e: SecurityException) {
+      // Background, or a phone that will not grant the microphone type: the knock is lost, never the timer.
+      Logger.w("Microphone foreground service refused: ${e.message}")
+      stopSelf()
+      false
+    }
+  }
 
-    scope.launch {
+  private fun startCapture() {
+    if (captureJob?.isActive == true) return
+    captureJob = scope.launch {
       val heard = KnockCapture().listen()
-      if (heard && isActive) {
+      if (heard) {
         Logger.i("Knock pattern heard — handing the signal to the sleep timer")
         SleepWakeSignals.knockDetected()
       }
       stopSelf()
     }
-    return START_NOT_STICKY
   }
 
   override fun onDestroy() {
@@ -79,8 +107,11 @@ class SleepWakeService : Service() {
     )
   }
 
-  private companion object {
-    const val CHANNEL_ID = "sleep_wake"
-    const val NOTIFICATION_ID = 4711
+  companion object {
+    const val ACTION_PREPARE = "voice.core.sleeptimer.PREPARE"
+    const val ACTION_LISTEN = "voice.core.sleeptimer.LISTEN"
+
+    private const val CHANNEL_ID = "sleep_wake"
+    private const val NOTIFICATION_ID = 4711
   }
 }

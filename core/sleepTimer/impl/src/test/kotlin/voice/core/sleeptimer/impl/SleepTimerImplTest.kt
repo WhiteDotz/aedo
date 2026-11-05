@@ -51,8 +51,19 @@ private class TestShakeDetector : ShakeDetector {
 
 private class TestKnockDetector : KnockDetector {
   private val knocks = Channel<Unit>(capacity = Channel.UNLIMITED)
+
+  var prepared = false
+
+  override fun prepare() {
+    prepared = true
+  }
+
   override suspend fun detect() {
     knocks.receive()
+  }
+
+  override fun release() {
+    prepared = false
   }
 
   fun knock() {

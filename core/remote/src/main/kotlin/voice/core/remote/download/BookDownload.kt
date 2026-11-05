@@ -49,20 +49,25 @@ internal class BookDownload(private val graph: BookDownloadWorker.Graph) {
       downloadFiles(book, source.libraryUrl(), credentials, destination, hooks)
       graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Downloaded, BookId(destination.toUri()))
       graph.mediaScanTrigger.scan(restartIfScanning = true)
+      DownloadProgressBus.clear(sourceId, relativePath)
       ListenableWorker.Result.success()
     } catch (e: CancellationException) {
+      DownloadProgressBus.clear(sourceId, relativePath)
       throw e
     } catch (e: IOException) {
       Logger.w(e, "Downloading $relativePath failed (attempt $attempt)")
       if (attempt + 1 < MAX_ATTEMPTS) {
+        DownloadProgressBus.clear(sourceId, relativePath)
         ListenableWorker.Result.retry()
       } else {
+        DownloadProgressBus.clear(sourceId, relativePath)
         graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Failed, null)
         ListenableWorker.Result.failure()
       }
     } catch (e: Exception) {
       // anything else would end the work with the card stuck on "downloading"
       Logger.w(e, "Downloading $relativePath failed")
+      DownloadProgressBus.clear(sourceId, relativePath)
       graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Failed, null)
       ListenableWorker.Result.failure()
     }
@@ -76,6 +81,7 @@ internal class BookDownload(private val graph: BookDownloadWorker.Graph) {
     hooks: Hooks,
   ) {
     val total = book.files.sumOf { it.sizeBytes }
+    DownloadProgressBus.publish(DownloadProgress(book.sourceId, book.relativePath, bytes = 0, total = total))
     var done = 0L
     var lastShown = 0L
     for (file in book.files) {
@@ -88,6 +94,9 @@ internal class BookDownload(private val graph: BookDownloadWorker.Graph) {
         val now = System.currentTimeMillis()
         if (now - lastShown > PROGRESS_INTERVAL_MS) {
           lastShown = now
+          DownloadProgressBus.publish(
+            DownloadProgress(book.sourceId, book.relativePath, bytes = done + bytes, total = total),
+          )
           hooks.progress(
             workDataOf(
               BookDownloadWorker.KEY_SOURCE to book.sourceId,

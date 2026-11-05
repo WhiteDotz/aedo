@@ -17,29 +17,43 @@ import voice.core.logging.api.Logger
 @ContributesBinding(AppScope::class)
 class KnockDetectorImpl(private val context: Context) : KnockDetector {
 
-  override suspend fun detect() = coroutineScope {
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
-      PackageManager.PERMISSION_GRANTED
-    ) {
-      Logger.w("Knock detection is on but the microphone permission is missing")
-      return@coroutineScope
+  override fun prepare() {
+    if (!hasPermission()) return
+    try {
+      ContextCompat.startForegroundService(context, intent(SleepWakeService.ACTION_PREPARE))
+    } catch (e: Exception) {
+      // Not visible, or Android 14+ refuses a microphone foreground service from the background: the knock is
+      // optional, the timer is not.
+      Logger.w("Could not prepare the knock listener: ${e.message}")
     }
-    val intent = Intent(context, SleepWakeService::class.java)
-    // Subscribe BEFORE the service starts: a knock that lands in the gap between
-    // startForegroundService and the first collector would otherwise be dropped.
+  }
+
+  override suspend fun detect() = coroutineScope {
+    if (!hasPermission()) return@coroutineScope
     val signal = async(start = CoroutineStart.UNDISPATCHED) { SleepWakeSignals.knocks.first() }
     try {
-      ContextCompat.startForegroundService(context, intent)
+      ContextCompat.startForegroundService(context, intent(SleepWakeService.ACTION_LISTEN))
       signal.await()
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      // Android 14+ refuses to open the microphone from the background without a matching
-      // foreground service type; a phone that denies it must lose the knock, not the timer.
       Logger.w("Could not listen for knocks: ${e.message}")
     } finally {
       signal.cancel()
-      context.stopService(intent)
+      context.stopService(intent(SleepWakeService.ACTION_LISTEN))
     }
   }
+
+  override fun release() {
+    context.stopService(intent(SleepWakeService.ACTION_PREPARE))
+  }
+
+  private fun hasPermission(): Boolean {
+    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+      PackageManager.PERMISSION_GRANTED
+    if (!granted) Logger.w("Knock detection is on but the microphone permission is missing")
+    return granted
+  }
+
+  private fun intent(action: String): Intent = Intent(context, SleepWakeService::class.java).setAction(action)
 }

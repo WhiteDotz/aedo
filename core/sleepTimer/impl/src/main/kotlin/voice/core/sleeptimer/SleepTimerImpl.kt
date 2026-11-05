@@ -60,9 +60,13 @@ class SleepTimerImpl internal constructor(
 
     job = scope.launch {
       when (mode) {
-        is SleepTimerMode.TimedWithDuration -> startCountdown(mode.duration)
+        is SleepTimerMode.TimedWithDuration -> {
+          prepareKnockListener()
+          startCountdown(mode.duration)
+        }
         SleepTimerMode.TimedWithDefault -> {
           val pref = sleepTimerPreferenceStore.data.first()
+          prepareKnockListener(pref)
           startCountdown(pref.duration)
         }
         is SleepTimerMode.EndOfChapter -> {
@@ -82,6 +86,7 @@ class SleepTimerImpl internal constructor(
     job = null
     lastMode = null
     countedBoundaries.clear()
+    knockDetector.release()
     _state.value = SleepTimerState.Disabled
     // A timer that is dropped (by the user, by a stale pause, by the end of the grace window) must
     // hand progress back: otherwise the tail of a cancelled timer keeps the book frozen in place.
@@ -100,6 +105,19 @@ class SleepTimerImpl internal constructor(
       if (!sleepTimerPreferenceStore.data.first().autoResetEnabled) return@launch
       enable(mode)
     }
+  }
+
+  /**
+   * Opens the microphone service NOW, while the sleep-timer sheet is still on screen: Android 14+ refuses a
+   * microphone foreground service started from the background, which is exactly where the app is when the
+   * countdown ends. The capture itself only begins in the grace window.
+   */
+  private suspend fun prepareKnockListener() {
+    if (sleepTimerPreferenceStore.data.first().knockEnabled) knockDetector.prepare()
+  }
+
+  private fun prepareKnockListener(preference: SleepTimerPreference) {
+    if (preference.knockEnabled) knockDetector.prepare()
   }
 
   private suspend fun startCountdown(duration: Duration) {

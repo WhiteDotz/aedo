@@ -41,6 +41,7 @@ public class DownloadScheduler(
     relativePath: String,
   ) {
     workManager.cancelUniqueWork(workName(sourceId, relativePath))
+    DownloadProgressBus.clear(sourceId, relativePath)
     books.setState(sourceId, relativePath, DownloadState.NotDownloaded, null)
   }
 
