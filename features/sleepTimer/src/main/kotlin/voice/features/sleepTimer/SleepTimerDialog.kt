@@ -4,7 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +22,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
@@ -28,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,87 +75,79 @@ fun SleepTimerDialog(
         textAlign = TextAlign.Center,
       )
       Spacer(modifier = Modifier.size(16.dp))
+      CompactsRow {
+        listOf(5, 10, 15).forEach { time ->
+          CompactButton(onClick = { onAcceptSleepTime(time) }) { Text(minutes(time)) }
+        }
+      }
       viewState.activeMinutes?.let { left ->
-        // A running timer shows its two useful actions here instead of being cancelled by a second tap
-        // on the moon.
-        ListItem(
-          modifier = Modifier.clickable(onClick = onExtendTimer),
-          colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-          headlineContent = { Text(pluralStringResource(StringsR.plurals.sleep_timer_extend, viewState.customSleepTime, viewState.customSleepTime)) },
-          supportingContent = {
-            Text(pluralStringResource(StringsR.plurals.sleep_timer_remaining, left, left))
-          },
-          trailingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },
+        Spacer(modifier = Modifier.size(8.dp))
+        Text(
+          modifier = Modifier.padding(horizontal = 16.dp),
+          text = pluralStringResource(StringsR.plurals.sleep_timer_remaining, left, left),
+          style = MaterialTheme.typography.bodySmall,
         )
-        ListItem(
-          modifier = Modifier.clickable(onClick = onCancelTimer),
-          colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-          headlineContent = { Text(stringResource(StringsR.string.sleep_timer_cancel)) },
-          trailingContent = { Icon(Icons.Outlined.Remove, contentDescription = null) },
-        )
+        CompactsRow {
+          CompactButton(onClick = onExtendTimer) { Text(plus(viewState.customSleepTime)) }
+          CompactButton(onClick = { onAcceptSleepTime((left + 5)) }) { Text(plus(5)) }
+          CompactButton(onClick = { onAcceptSleepTime((left + 15)) }) { Text(plus(15)) }
+          CompactButton(onClick = onCancelTimer) { Text(stringResource(StringsR.string.sleep_timer_cancel)) }
+        }
       }
-      listOf(5, 15, 30, 60).forEach { time ->
-        ListItem(
-          modifier = Modifier.clickable {
-            onAcceptSleepTime(time)
-          },
-          colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-          headlineContent = {
-            Text(text = minutes(minutes = time))
-          },
-        )
+      Spacer(modifier = Modifier.size(12.dp))
+      CompactsRow {
+        CompactButton(onClick = onAcceptSleepAtEndOfChapter) {
+          Text(chapters(viewState.chapterCount))
+        }
+        IconButton(onClick = onDecrementChapterCount) {
+          Icon(Icons.Outlined.Remove, contentDescription = stringResource(StringsR.string.sleep_timer_button_decrement))
+        }
+        IconButton(onClick = onIncrementChapterCount) {
+          Icon(Icons.Outlined.Add, contentDescription = stringResource(StringsR.string.sleep_timer_button_increment))
+        }
       }
-      ListItem(
-        modifier = Modifier.clickable {
-          onAcceptSleepTime(viewState.customSleepTime)
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = {
-          Text(text = minutes(minutes = viewState.customSleepTime))
-        },
-        trailingContent = {
-          Row {
-            ContinuousPressIcon(
-              onEmit = onDecrementSleepTime,
-              icon = Icons.Outlined.Remove,
-              contentDescription = stringResource(id = StringsR.string.sleep_timer_button_decrement),
-            )
-            ContinuousPressIcon(
-              onEmit = onIncrementSleepTime,
-              icon = Icons.Outlined.Add,
-              contentDescription = stringResource(id = StringsR.string.sleep_timer_button_increment),
-            )
-          }
-        },
-      )
-      ListItem(
-        modifier = Modifier.clickable(onClick = onAcceptSleepAtEndOfChapter),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = {
-          Text(text = chapters(count = viewState.chapterCount))
-        },
-        supportingContent = {
-          Text(text = stringResource(id = StringsR.string.end_of_chapter_subtitle))
-        },
-        trailingContent = {
-          Row {
-            ContinuousPressIcon(
-              onEmit = onDecrementChapterCount,
-              icon = Icons.Outlined.Remove,
-              contentDescription = stringResource(id = StringsR.string.sleep_timer_button_decrement),
-            )
-            ContinuousPressIcon(
-              onEmit = onIncrementChapterCount,
-              icon = Icons.Outlined.Add,
-              contentDescription = stringResource(id = StringsR.string.sleep_timer_button_increment),
-            )
-          }
-        },
-      )
+      Spacer(modifier = Modifier.size(8.dp))
+      CompactsRow {
+        IconButton(onClick = onDecrementSleepTime) {
+          Icon(Icons.Outlined.Remove, contentDescription = stringResource(StringsR.string.sleep_timer_button_decrement))
+        }
+        CompactButton(onClick = { onAcceptSleepTime(viewState.customSleepTime) }) {
+          Text(minutes(viewState.customSleepTime))
+        }
+        IconButton(onClick = onIncrementSleepTime) {
+          Icon(Icons.Outlined.Add, contentDescription = stringResource(StringsR.string.sleep_timer_button_increment))
+        }
+      }
       Spacer(modifier = Modifier.size(32.dp))
     }
   }
 }
+
+/** The sheet is a handful of taps on small buttons, not a menu of full-width rows. */
+@Composable
+private fun CompactsRow(content: @Composable RowScope.() -> Unit) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .horizontalScroll(rememberScrollState())
+      .padding(horizontal = 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    content = content,
+  )
+}
+
+@Composable
+private fun CompactButton(
+  onClick: () -> Unit,
+  content: @Composable () -> Unit,
+) {
+  OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+    content()
+  }
+}
+
+private fun plus(minutes: Int): String = "+$minutes min"
 
 @Composable
 private fun ContinuousPressIcon(
