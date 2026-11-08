@@ -3,9 +3,13 @@ package voice.features.playbackScreen.view
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -13,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ripple
@@ -24,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import voice.core.data.PlaybackToolbarAction
+import voice.core.ui.formatTime
 import voice.core.strings.R
 import voice.features.playbackScreen.BookPlayViewState
 
@@ -59,18 +66,26 @@ internal fun BookPlayAppBar(
 
   val appBarActions: @Composable RowScope.() -> Unit = {
     val sleepTimerOn = viewState.sleepTimerState !is BookPlayViewState.SleepTimerViewState.Disabled
-    IconButton(onClick = onSleepTimerClick) {
+    val sleepLeft = when (val state = viewState.sleepTimerState) {
+      is BookPlayViewState.SleepTimerViewState.Enabled.WithDuration -> formatTime(state.leftDuration.inWholeMilliseconds)
+      is BookPlayViewState.SleepTimerViewState.Enabled.WithEndOfChapter -> "${state.chaptersRemaining}"
+      BookPlayViewState.SleepTimerViewState.Disabled -> null
+    }
+    TextButton(
+      onClick = onSleepTimerClick,
+      contentPadding = PaddingValues(horizontal = 8.dp),
+    ) {
       Icon(
-        // Same moon either way: a crossed-out moon read as "turned off" while the timer was running.
-        // What changes is the tint, plus the remaining time the badge on the cover already shows.
-        imageVector = Icons.Outlined.Bedtime,
+        // Hollow moon when off, filled when on, plus the time it has left: a crossed-out moon read as
+        // "turned off" while the timer was running, and the badge alone lives on the cover.
+        imageVector = if (sleepTimerOn) Icons.Filled.Bedtime else Icons.Outlined.Bedtime,
         contentDescription = stringResource(id = R.string.action_sleep),
-        tint = if (sleepTimerOn) {
-          MaterialTheme.colorScheme.primary
-        } else {
-          LocalContentColor.current
-        },
+        tint = if (sleepTimerOn) MaterialTheme.colorScheme.primary else LocalContentColor.current,
       )
+      sleepLeft?.let {
+        Spacer(Modifier.width(4.dp))
+        Text(text = it, style = MaterialTheme.typography.labelMedium)
+      }
     }
     pinnedActions.forEach { action ->
       when (action) {
