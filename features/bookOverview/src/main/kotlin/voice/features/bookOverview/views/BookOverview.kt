@@ -312,8 +312,23 @@ fun BookOverviewScreen(
     val overlayOpen =
       openSeries != null || shelfViewModel.dialog != null || shelfViewModel.draft != null || seriesViewModel.state != null ||
         showBottomSheet
+    val currentItem = viewState.books[BookOverviewCategory.CURRENT]?.values?.firstOrNull()?.value
     BookOverview(
       openSeriesKey = openSeries.takeIf { seriesPrepared },
+      showMiniPlayer = currentItem != null && viewState.playButtonState != null,
+      miniPlayer = {
+        if (currentItem != null && viewState.playButtonState != null) {
+          MiniPlayer(
+            title = currentItem.name,
+            cover = currentItem.cover,
+            playing = viewState.playButtonState == BookOverviewViewState.PlayButtonState.Playing,
+            fraction = currentItem.progress,
+            onOpen = { bookOverviewViewModel.onBookClick(currentItem.id) },
+            onPlayPause = bookOverviewViewModel::playPause,
+            onSeek = bookOverviewViewModel::seekToBookFraction,
+          )
+        }
+      },
       modifier = Modifier.focusProperties {
         onEnter = { if (overlayOpen) cancelFocusChange() }
       }.focusGroup().then(if (overlayOpen) Modifier.clearAndSetSemantics {} else Modifier),
@@ -519,6 +534,8 @@ internal fun BookOverview(
   organising: Boolean = false,
   dragState: LibraryShelfDragState? = null,
   onOrganise: (Set<BookId>) -> Unit = {},
+  miniPlayer: @Composable () -> Unit = {},
+  showMiniPlayer: Boolean = false,
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   Scaffold(
@@ -548,8 +565,10 @@ internal fun BookOverview(
       }
     },
     snackbarHost = snackbar,
+    bottomBar = miniPlayer,
     floatingActionButton = {
-      if (viewState.playButtonState != null) {
+      // with the mini player on screen the book, its state and its position are already one tap away
+      if (viewState.playButtonState != null && !showMiniPlayer) {
         PlayButton(
           modifier = Modifier.navigationBarsPadding(),
           playing = viewState.playButtonState == BookOverviewViewState.PlayButtonState.Playing,

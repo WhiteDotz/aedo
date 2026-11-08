@@ -21,6 +21,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import voice.core.common.RetainedViewModel
@@ -94,6 +95,24 @@ class BookOverviewViewModel(
 
   /** Bumped when [RemoteCoverCache.ensureAll] added covers the library had not seen yet. */
   private var coversRevision by mutableStateOf(0)
+
+  /** Seeks through the whole book from a 0..1 position on the library's mini player. */
+  fun seekToBookFraction(fraction: Float) {
+    scope.launch {
+      val id = currentBookStoreDataStore.data.first() ?: return@launch
+      val book = repo.get(id) ?: return@launch
+      val total = book.chapters.sumOf { it.duration }
+      if (total <= 0) return@launch
+      var target = (total * fraction.coerceIn(0f, 1f).toDouble()).toLong()
+      for (chapter in book.chapters) {
+        if (target < chapter.duration) {
+          playerController.setPosition(time = target, id = chapter.id)
+          return@launch
+        }
+        target -= chapter.duration
+      }
+    }
+  }
 
   fun attach() {
     // Every navigation back to the library re-enters composition and lands here. Skip the full
