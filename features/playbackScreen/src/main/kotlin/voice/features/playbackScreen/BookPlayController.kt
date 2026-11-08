@@ -105,6 +105,7 @@ fun BookPlayScreen(
     viewState = viewState,
     onPlayClick = viewModel::playPause,
     onFastForwardClick = viewModel::fastForward,
+    onSkipLongClick = viewModel::onSkipAmountClick,
     onRewindClick = viewModel::rewind,
     onSeek = viewModel::seekTo,
     onBookmarkClick = viewModel::onBookmarkClick,
@@ -126,6 +127,13 @@ fun BookPlayScreen(
   )
   if (dialogState != null) {
     when (dialogState) {
+      BookPlayDialogViewState.SkipAmount -> {
+        SkipAmountDialog(
+          seconds = viewState.seekSeconds,
+          onConfirm = viewModel::setSkipSeconds,
+          onDismiss = viewModel::dismissDialog,
+        )
+      }
       is BookPlayDialogViewState.SpeedDialog -> {
         SpeedDialog(dialogState, viewModel)
       }

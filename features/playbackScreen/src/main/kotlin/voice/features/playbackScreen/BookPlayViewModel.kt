@@ -41,6 +41,7 @@ import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.GlobalVolumeGainStore
 import voice.core.data.store.PlaybackToolbarActionsStore
 import voice.core.data.store.SleepStopStore
+import voice.core.data.store.SeekTimeStore
 import voice.core.data.store.SleepTimerStartStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.foldersync.FolderSync
@@ -89,6 +90,8 @@ class BookPlayViewModel(
   private val sleepStopStore: DataStore<SleepStop?>,
   @SleepTimerStartStore
   private val sleepTimerStartStore: DataStore<SleepTimerStart?>,
+  @SeekTimeStore
+  private val seekTimeStore: DataStore<Int>,
   @PlaybackToolbarActionsStore
   private val toolbarActionsStore: DataStore<Set<PlaybackToolbarAction>>,
   @GlobalVolumeGainStore
@@ -231,6 +234,7 @@ class BookPlayViewModel(
 
     val sleepTime = remember { sleepTimer.state }.collectAsState().value
     val sleepStop = remember { sleepStopStore.data }.collectAsState(initial = null).value
+    val seekSeconds by remember { seekTimeStore.data }.collectAsState(initial = 20)
     // Two marks on the slider: where the saved position is (what was really listened) and where the sleep
     // timer stopped (what probably was not). Both only make sense while the section shown is the same one.
     val shownChapterId = book.currentChapter.id
@@ -272,6 +276,7 @@ class BookPlayViewModel(
       toolbarActions = toolbarActions,
       listenedFraction = listenedFraction,
       timerFraction = timerFraction,
+      seekSeconds = seekSeconds,
     )
   }
 
@@ -440,6 +445,14 @@ class BookPlayViewModel(
     }
   }
 
+  fun onSkipAmountClick() {
+    _dialogState.value = BookPlayDialogViewState.SkipAmount
+  }
+
+  fun setSkipSeconds(seconds: Int) {
+    scope.launch { seekTimeStore.updateData { seconds.coerceIn(MIN_SKIP_SECONDS, MAX_SKIP_SECONDS) } }
+  }
+
   fun fastForward() {
     scope.launch {
       player.fastForward()
@@ -598,6 +611,9 @@ class BookPlayViewModel(
 }
 
 /** 12 hours — longer than any plausible sleep timer, and short enough to bound a stuck long-press. */
+private const val MIN_SKIP_SECONDS = 3
+private const val MAX_SKIP_SECONDS = 120
+
 private const val MAX_SLEEP_TIME_MINUTES = 12 * 60
 
 /** Hours before the sleep-tail question is worth asking; a 2 a.m. reopen is not a new day. */

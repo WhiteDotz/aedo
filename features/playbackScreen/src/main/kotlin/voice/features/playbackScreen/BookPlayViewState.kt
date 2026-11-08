@@ -26,6 +26,8 @@ data class BookPlayViewState(
   val listenedFraction: Float? = null,
   /** Where the last sleep timer stopped inside the current section; null until a night with a timer. */
   val timerFraction: Float? = null,
+  /** How far the skip buttons jump; shown on them so the gesture stops being a guess. */
+  val seekSeconds: Int = 20,
 ) {
 
   sealed interface SleepTimerViewState {
@@ -77,6 +79,8 @@ internal sealed interface BookPlayDialogViewState {
    * Asked once the morning after a sleep timer ran into its tail. The saved position is the floor
    * (the last place that counted); the audio itself stopped somewhere deeper.
    */
+  data object SkipAmount : BookPlayDialogViewState
+
   data class SleepResume(
     val chapterId: ChapterId,
     val floorPositionMs: Long,

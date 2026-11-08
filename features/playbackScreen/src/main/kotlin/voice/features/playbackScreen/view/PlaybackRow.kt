@@ -17,6 +17,8 @@ internal fun PlaybackRow(
   onPlayClick: () -> Unit,
   onRewindClick: () -> Unit,
   onFastForwardClick: () -> Unit,
+  seekSeconds: Int = 20,
+  onSkipLongClick: () -> Unit = {},
 ) {
   Row(
     modifier = Modifier
@@ -24,11 +26,11 @@ internal fun PlaybackRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.Center,
   ) {
-    SkipButton(forward = false, onClick = onRewindClick)
+    SkipButton(forward = false, onClick = onRewindClick, seconds = seekSeconds, onLongClick = onSkipLongClick)
     Spacer(modifier = Modifier.size(16.dp))
 
     PlayButton(playing = playing, fabSize = 80.dp, iconSize = 36.dp, onPlayClick = onPlayClick)
     Spacer(modifier = Modifier.size(16.dp))
-    SkipButton(forward = true, onClick = onFastForwardClick)
+    SkipButton(forward = true, onClick = onFastForwardClick, seconds = seekSeconds, onLongClick = onSkipLongClick)
   }
 }

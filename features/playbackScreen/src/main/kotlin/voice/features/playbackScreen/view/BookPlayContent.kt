@@ -26,6 +26,7 @@ internal fun BookPlayContent(
   onPlayClick: () -> Unit,
   onRewindClick: () -> Unit,
   onFastForwardClick: () -> Unit,
+  onSkipLongClick: () -> Unit = {},
   onSeek: (Duration) -> Unit,
   onSkipToNext: () -> Unit,
   onSkipToPrevious: () -> Unit,
@@ -74,6 +75,8 @@ internal fun BookPlayContent(
           onPlayClick = onPlayClick,
           onRewindClick = onRewindClick,
           onFastForwardClick = onFastForwardClick,
+          seekSeconds = viewState.seekSeconds,
+          onSkipLongClick = onSkipLongClick,
         )
       }
     }
@@ -114,6 +117,8 @@ internal fun BookPlayContent(
         onPlayClick = onPlayClick,
         onRewindClick = onRewindClick,
         onFastForwardClick = onFastForwardClick,
+        seekSeconds = viewState.seekSeconds,
+        onSkipLongClick = onSkipLongClick,
       )
       Spacer(modifier = Modifier.size(24.dp))
     }
