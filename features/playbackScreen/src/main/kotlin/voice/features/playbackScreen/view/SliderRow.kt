@@ -1,6 +1,9 @@
 package voice.features.playbackScreen.view
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import voice.core.ui.formatTime
@@ -28,6 +33,10 @@ internal fun SliderRow(
   playedTime: Duration,
   onSeek: (Duration) -> Unit,
   enabled: Boolean = true,
+  /** Where the saved position sits inside this section: what was really listened. */
+  listenedFraction: Float? = null,
+  /** Where the last sleep timer stopped: what probably was not heard. */
+  timerFraction: Float? = null,
 ) {
   Row(
     modifier = Modifier
@@ -81,9 +90,11 @@ internal fun SliderRow(
         ),
       )
     }
-    Slider(
+    Box(Modifier.weight(1F)) {
+      SliderMarks(listenedFraction, timerFraction)
+      Slider(
       modifier = Modifier
-        .weight(1F)
+        .fillMaxWidth()
         .padding(horizontal = 8.dp),
       enabled = enabled,
       value = displayedFraction,
@@ -96,7 +107,8 @@ internal fun SliderRow(
         heldAfterSeek = localValue
         dragging = false
       },
-    )
+      )
+    }
     Text(
       text = formatTime(
         timeMs = duration.inWholeMilliseconds,
@@ -105,6 +117,50 @@ internal fun SliderRow(
     )
   }
 }
+
+/**
+ * Two thin marks above the track: a filled one for the saved position (what was listened) and a hollow one for
+ * the end of a sleep timer (what played while the listener was probably asleep).
+ */
+@Composable
+private fun SliderMarks(
+  listenedFraction: Float?,
+  timerFraction: Float?,
+) {
+  if (listenedFraction == null && timerFraction == null) return
+  val primary = MaterialTheme.colorScheme.primary
+  val outline = MaterialTheme.colorScheme.outline
+  Canvas(
+    Modifier
+      .fillMaxWidth()
+      .height(24.dp)
+      .padding(horizontal = SliderTrackInset),
+  ) {
+    val stroke = 2.dp.toPx()
+    val top = 2.dp.toPx()
+    val length = 8.dp.toPx()
+    timerFraction?.let { fraction ->
+      drawLine(
+        color = outline,
+        start = Offset(size.width * fraction, top),
+        end = Offset(size.width * fraction, top + length),
+        strokeWidth = stroke,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx())),
+      )
+    }
+    listenedFraction?.let { fraction ->
+      drawLine(
+        color = primary,
+        start = Offset(size.width * fraction, top),
+        end = Offset(size.width * fraction, top + length),
+        strokeWidth = stroke,
+      )
+    }
+  }
+}
+
+// Material 3 insets the track by the thumb radius on each side.
+private val SliderTrackInset = 10.dp
 
 // How close (in playback time) the reported position must get to the seek target before the
 // slider trusts it again. Position persists at 1s granularity; 2.5s absorbs one write cycle

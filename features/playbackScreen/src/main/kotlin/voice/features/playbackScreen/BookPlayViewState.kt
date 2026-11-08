@@ -22,6 +22,10 @@ data class BookPlayViewState(
   val characterCount: Int,
   val editChapterNamesVisible: Boolean,
   val toolbarActions: Set<PlaybackToolbarAction>,
+  /** Where the saved position sits inside the current section; null when it belongs to another one. */
+  val listenedFraction: Float? = null,
+  /** Where the last sleep timer stopped inside the current section; null until a night with a timer. */
+  val timerFraction: Float? = null,
 ) {
 
   sealed interface SleepTimerViewState {

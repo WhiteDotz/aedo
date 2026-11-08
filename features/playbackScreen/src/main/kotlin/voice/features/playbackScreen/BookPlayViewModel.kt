@@ -230,6 +230,21 @@ class BookPlayViewModel(
     }
 
     val sleepTime = remember { sleepTimer.state }.collectAsState().value
+    val sleepStop = remember { sleepStopStore.data }.collectAsState(initial = null).value
+    // Two marks on the slider: where the saved position is (what was really listened) and where the sleep
+    // timer stopped (what probably was not). Both only make sense while the section shown is the same one.
+    val shownChapterId = book.currentChapter.id
+    val listenedFraction = if (persistedBook.content.currentChapter == shownChapterId && currentMark.durationMs > 0) {
+      ((persistedBook.content.positionInChapter - currentMark.startMs).toFloat() / currentMark.durationMs)
+        .coerceIn(0f, 1f)
+    } else {
+      null
+    }
+    val timerFraction = sleepStop
+      ?.takeIf { it.bookId == bookId.value && it.stoppedChapterId == shownChapterId.value }
+      ?.stoppedPositionMs
+      ?.takeIf { currentMark.durationMs > 0 }
+      ?.let { ((it - currentMark.startMs).toFloat() / currentMark.durationMs).coerceIn(0f, 1f) }
     val hasMoreThanOneChapter = book.chapters.sumOf { it.chapterMarks.count() } > 1
 
     val overrides by remember(persistedBook.content.id) {
@@ -255,8 +270,11 @@ class BookPlayViewModel(
       // entry is hidden for the common one-file-per-chapter book whose files carry no embedded marks.
       editChapterNamesVisible = hasMoreThanOneChapter,
       toolbarActions = toolbarActions,
+      listenedFraction = listenedFraction,
+      timerFraction = timerFraction,
     )
   }
+
 
   fun onCustomizeToolbarClick() {
     _dialogState.value = BookPlayDialogViewState.ToolbarActions

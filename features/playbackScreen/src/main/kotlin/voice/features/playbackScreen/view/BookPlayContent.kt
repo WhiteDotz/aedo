@@ -64,6 +64,8 @@ internal fun BookPlayContent(
         SliderRow(
           duration = viewState.duration,
           playedTime = viewState.playedTime,
+          listenedFraction = viewState.listenedFraction,
+          timerFraction = viewState.timerFraction,
           onSeek = onSeek,
         )
         Spacer(modifier = Modifier.size(16.dp))
@@ -102,6 +104,8 @@ internal fun BookPlayContent(
       SliderRow(
         duration = viewState.duration,
         playedTime = viewState.playedTime,
+        listenedFraction = viewState.listenedFraction,
+        timerFraction = viewState.timerFraction,
         onSeek = onSeek,
       )
       Spacer(modifier = Modifier.size(16.dp))
