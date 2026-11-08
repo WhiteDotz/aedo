@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -91,7 +92,7 @@ fun SleepTimerDialog(
           CompactButton(onClick = onExtendTimer) { Text(plus(viewState.customSleepTime)) }
           CompactButton(onClick = { onAcceptSleepTime((left + 5)) }) { Text(plus(5)) }
           CompactButton(onClick = { onAcceptSleepTime((left + 15)) }) { Text(plus(15)) }
-          CompactButton(onClick = onCancelTimer) { Text(stringResource(StringsR.string.sleep_timer_cancel)) }
+          CompactButton(onClick = onCancelTimer, destructive = true) { Text(stringResource(StringsR.string.sleep_timer_cancel)) }
         }
       }
       Spacer(modifier = Modifier.size(12.dp))
@@ -140,9 +141,18 @@ private fun CompactsRow(content: @Composable RowScope.() -> Unit) {
 @Composable
 private fun CompactButton(
   onClick: () -> Unit,
+  destructive: Boolean = false,
   content: @Composable () -> Unit,
 ) {
-  OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+  OutlinedButton(
+    onClick = onClick,
+    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+    colors = if (destructive) {
+      ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+    } else {
+      ButtonDefaults.outlinedButtonColors()
+    },
+  ) {
     content()
   }
 }

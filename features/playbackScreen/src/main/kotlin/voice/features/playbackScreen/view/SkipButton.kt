@@ -3,11 +3,13 @@ package voice.features.playbackScreen.view
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -49,11 +51,12 @@ internal fun SkipButton(
       imageVector = Icons.AutoMirrored.Filled.Undo,
       contentDescription = null,
     )
-    // the offset is printed on the button: the skip stops being a guess
+    // Under the arc, not on top of it: the number used to cross the stroke and both became unreadable.
     Text(
       text = "$seconds",
       style = MaterialTheme.typography.labelSmall,
       color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.padding(top = 14.dp),
     )
   }
 }
