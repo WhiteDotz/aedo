@@ -305,7 +305,7 @@ private fun CoverImage(
         model = cover?.file,
         placeholder = painterResource(id = UiR.drawable.album_art),
         error = painterResource(id = UiR.drawable.album_art),
-        contentScale = ContentScale.Crop,
+        contentScale = ContentScale.Fit,
         contentDescription = null,
       )
     }

@@ -35,12 +35,14 @@ class LibrarySectionTest {
     ),
   )
 
-  @Test fun `current is a shortcut while the home shelf keeps the entire series`() {
+  @Test fun `the current book is not repeated under its shelf but the series keeps it`() {
     val sections = librarySections(books, listOf(current.value.id), organisation, ShelfFilter.ALL)
     sections.map { it.id } shouldBe listOf("current", "fantasy")
     sections[0].entries.single().books.single().value.id shouldBe current.value.id
-    sections[1].count shouldBe 3
-    sections[1].entries.single().books.map { it.value.id.value } shouldBe listOf("Book 1", "Book 2", "Book 10")
+    sections[1].count shouldBe 2
+    sections[1].entries.single().books.map { it.value.id.value } shouldBe listOf("Book 1", "Book 10")
+    // the series editor still sees the whole series, current book included
+    sections[1].entries.single().allBooks.map { it.value.id.value } shouldBe listOf("Book 1", "Book 2", "Book 10")
     sections.flatMap { it.entries }.map { it.key }.distinct().size shouldBe 2
   }
 
@@ -144,7 +146,8 @@ class LibrarySectionTest {
   }
 
   @Test fun `completing a book keeps its home stack and manual position unchanged`() {
-    val before = librarySections(books, listOf(current.value.id), organisation, ShelfFilter.ALL).last()
+    // no "current" section here: the point is that finishing a book does not move it to another shelf
+    val before = librarySections(books, emptyList(), organisation, ShelfFilter.ALL).single()
     current.value = current.value.copy(progress = 1f, finished = true, name = "Renamed book")
     val after = librarySections(books, emptyList(), organisation, ShelfFilter.ALL).single()
     after.entries.map { it.key } shouldBe before.entries.map { it.key }

@@ -224,7 +224,7 @@ internal fun BookshelfCover(
         onSuccess = { onCoverReady() },
         onError = { onCoverReady() },
         // Fill the portrait jacket with a centered crop, preserving the artwork's proportions.
-        contentScale = ContentScale.Crop,
+        contentScale = ContentScale.Fit,
         modifier = Modifier
           .fillMaxSize()
           .sharedBookCover(book.id, sharedTransitionScope)

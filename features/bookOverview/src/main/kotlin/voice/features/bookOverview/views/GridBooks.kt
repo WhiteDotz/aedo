@@ -244,7 +244,7 @@ internal fun GridBook(
                 .fillMaxSize()
                 .sharedBookCover(book.id, sharedTransitionScope)
                 .clip(MaterialTheme.shapes.large),
-              contentScale = ContentScale.Crop,
+              contentScale = ContentScale.Fit,
               model = book.cover?.file,
               placeholder = painterResource(id = UiR.drawable.album_art),
               error = painterResource(id = UiR.drawable.album_art),

@@ -31,6 +31,10 @@ internal fun librarySections(
 ): List<LibrarySection> {
   val placements = organisation.placements.associateBy { BookId(it.bookId) }
   val series = organisation.series.associateBy { it.id }
+  // The book being listened to has its own section at the top. Repeating it under its shelf is the same cover
+  // twice on one screen, and on a shelf of three it reads as a duplicate rather than as a shortcut. It is hidden
+  // only from what the shelf DRAWS: `allBooks` keeps the whole series, which is what its editor lists.
+  val shownAsCurrent = current.toSet()
   val homes = books.values.groupBy { placements[it.value.id]?.shelfId ?: LibraryShelf.OTHER }
   return buildList {
     val currentEntries = current.mapNotNull(books::get).map { book ->
@@ -42,7 +46,8 @@ internal fun librarySections(
         it.id == LibraryShelf.OTHER
       }.thenBy { it.position }.thenBy { it.id },
     ).forEach { shelf ->
-      val entries = homes[shelf.id].orEmpty().groupBy {
+      val shelfBooks = homes[shelf.id].orEmpty()
+      val entries = shelfBooks.groupBy {
         placements[it.value.id]?.itemId ?: "book:${it.value.id.value}"
       }.map { (key, members) ->
         val placement = placements[members.first().value.id]
@@ -55,7 +60,7 @@ internal fun librarySections(
               .thenBy(NaturalOrderComparator.stringComparator) { it.value.name }.thenBy { it.value.id.value },
           )
         }
-        val visible = ordered.filter { book ->
+        val visible = ordered.filter { it.value.id !in shownAsCurrent }.filter { book ->
           when (filter) {
             ShelfFilter.ALL -> true
             ShelfFilter.NOT_STARTED -> !book.value.finished && book.value.progress == 0f
@@ -73,7 +78,7 @@ internal fun librarySections(
         ShelfSort.RECENTLY_ADDED -> compareByDescending<LibraryEntry> { it.allBooks.maxOf { book -> book.value.addedAt } }
       }.thenBy { it.itemId }
       if (entries.isNotEmpty() || shelf.id != LibraryShelf.OTHER) {
-        add(LibrarySection(shelf.id, shelf, entries.sortedWith(comparator), homes[shelf.id].orEmpty().size))
+        add(LibrarySection(shelf.id, shelf, entries.sortedWith(comparator), shelfBooks.size))
       }
     }
   }

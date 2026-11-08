@@ -24,6 +24,7 @@ import voice.core.common.RetainedViewModel
 import voice.core.common.resolveChapterName
 import voice.core.data.Book
 import voice.core.data.BookId
+import voice.core.data.ChapterId
 import voice.core.data.ListeningEventType
 import voice.core.data.PlaybackToolbarAction
 import voice.core.data.byMarkKey
@@ -34,11 +35,13 @@ import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.repo.ChapterNameOverrideRepo
 import voice.core.data.sleeptimer.SleepStop
+import voice.core.data.sleeptimer.SleepTimerStart
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.GlobalVolumeGainStore
 import voice.core.data.store.PlaybackToolbarActionsStore
 import voice.core.data.store.SleepStopStore
+import voice.core.data.store.SleepTimerStartStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.foldersync.FolderSync
 import voice.core.foldersync.PendingTakeOver
@@ -84,6 +87,8 @@ class BookPlayViewModel(
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
   @SleepStopStore
   private val sleepStopStore: DataStore<SleepStop?>,
+  @SleepTimerStartStore
+  private val sleepTimerStartStore: DataStore<SleepTimerStart?>,
   @PlaybackToolbarActionsStore
   private val toolbarActionsStore: DataStore<Set<PlaybackToolbarAction>>,
   @GlobalVolumeGainStore
@@ -173,12 +178,21 @@ class BookPlayViewModel(
     dismissDialog()
   }
 
-  /** "Start over": a night of drifting is not a listen. */
+  /**
+   * "Start over": back to the place where the timer was armed, not to page one — the listener chose to fall asleep
+   * there, and a night of drifting is not a listen. Falls back to the floor of the tail when the arm point was lost
+   * (an automatic timer, a restored backup).
+   */
   internal fun restartAfterSleep(dialog: BookPlayDialogViewState.SleepResume) {
     scope.launch {
-      val firstChapter = bookRepository.get(bookId)?.chapters?.firstOrNull()
-      player.setPosition(time = 0L, id = firstChapter?.id ?: dialog.chapterId)
+      val chapters = bookRepository.get(bookId)?.chapters.orEmpty()
+      val start = sleepTimerStartStore.data.first()
+        ?.takeIf { it.bookId == bookId.value }
+        ?.takeIf { saved -> chapters.any { it.id == ChapterId(saved.chapterId) } }
+      val chapterId = start?.let { ChapterId(it.chapterId) } ?: dialog.chapterId
+      player.setPosition(time = start?.positionMs ?: dialog.floorPositionMs, id = chapterId)
       sleepStopStore.updateData { null }
+      sleepTimerStartStore.updateData { null }
     }
     dismissDialog()
   }
@@ -312,8 +326,25 @@ class BookPlayViewModel(
 
   fun onAcceptSleepTime(time: Int) {
     updateSleepTimeViewState {
+      rememberTimerStart()
       sleepTimer.enable(TimedWithDuration(time.minutes))
       null
+    }
+  }
+
+  /**
+   * The spot the listener was at when the timer was armed. The morning question offers it as "start over": it is
+   * neither the first page of the book nor the end of a tail nobody heard.
+   */
+  private suspend fun rememberTimerStart() {
+    val content = bookRepository.get(bookId)?.content ?: return
+    sleepTimerStartStore.updateData {
+      SleepTimerStart(
+        bookId = bookId.value,
+        chapterId = content.currentChapter.value,
+        positionMs = content.positionInChapter,
+        atEpochMillis = System.currentTimeMillis(),
+      )
     }
   }
 
