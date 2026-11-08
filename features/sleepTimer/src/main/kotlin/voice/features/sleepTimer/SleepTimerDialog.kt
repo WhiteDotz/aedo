@@ -48,6 +48,8 @@ fun SleepTimerDialog(
   onAcceptSleepAtEndOfChapter: () -> Unit,
   onIncrementChapterCount: () -> Unit = {},
   onDecrementChapterCount: () -> Unit = {},
+  onCancelTimer: () -> Unit = {},
+  onExtendTimer: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   ModalBottomSheet(
@@ -65,6 +67,25 @@ fun SleepTimerDialog(
         textAlign = TextAlign.Center,
       )
       Spacer(modifier = Modifier.size(16.dp))
+      viewState.activeMinutes?.let { left ->
+        // A running timer shows its two useful actions here instead of being cancelled by a second tap
+        // on the moon.
+        ListItem(
+          modifier = Modifier.clickable(onClick = onExtendTimer),
+          colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+          headlineContent = { Text(pluralStringResource(StringsR.plurals.sleep_timer_extend, viewState.customSleepTime, viewState.customSleepTime)) },
+          supportingContent = {
+            Text(pluralStringResource(StringsR.plurals.sleep_timer_remaining, left, left))
+          },
+          trailingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },
+        )
+        ListItem(
+          modifier = Modifier.clickable(onClick = onCancelTimer),
+          colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+          headlineContent = { Text(stringResource(StringsR.string.sleep_timer_cancel)) },
+          trailingContent = { Icon(Icons.Outlined.Remove, contentDescription = null) },
+        )
+      }
       listOf(5, 15, 30, 60).forEach { time ->
         ListItem(
           modifier = Modifier.clickable {

@@ -314,12 +314,13 @@ class BookPlayViewModelTest {
   fun deactivateSleepTimer() = scope.runTest {
     viewModel.toggleSleepTimer()
     viewModel.onAcceptSleepTime(10)
+    // the moon re-opens the sheet instead of dropping the timer under the finger
     viewModel.toggleSleepTimer()
     yield()
-    verifyOrder {
-      sleepTimer.enable(TimedWithDuration(10.minutes))
-      sleepTimer.disable()
-    }
+    verify(exactly = 1) { sleepTimer.enable(TimedWithDuration(10.minutes)) }
+    verify(exactly = 0) { sleepTimer.disable() }
+    viewModel.cancelSleepTimer()
+    verify(exactly = 1) { sleepTimer.disable() }
     sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Disabled>()
   }
 

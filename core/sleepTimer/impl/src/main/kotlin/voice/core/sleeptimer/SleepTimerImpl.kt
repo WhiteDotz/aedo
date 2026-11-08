@@ -182,7 +182,9 @@ class SleepTimerImpl internal constructor(
     val woke = awaitWakeSignal(preference)
     playerController.setVolume(1F)
     if (woke) {
-      val extension = preference.extensionMinutes.minutes
+      // By default a shake or a knock buys the same stretch the listener had armed; a stored value
+      // overrides it for those who want a fixed, shorter wake-up call.
+      val extension = if (preference.extensionMinutes > 0) preference.extensionMinutes.minutes else duration
       Logger.i("Wake signal detected — extending the sleep timer by $extension")
       progressGate.resumeCounting()
       playerController.play()

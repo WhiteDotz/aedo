@@ -39,8 +39,8 @@ public data class SleepTimerPreference(
   val zoneUncountedMinutes: Int = 10,
   /** How long the app keeps listening for a shake or a knock after the timer runs out, in minutes. */
   val wakeWindowMinutes: Int = 5,
-  /** How much time a detected shake or knock adds, in minutes. */
-  val extensionMinutes: Int = 5,
+  /** How much time a detected shake or knock adds. 0 means "the same as the timer was armed for". */
+  val extensionMinutes: Int = 0,
   val shakeEnabled: Boolean = true,
   /** Needs RECORD_AUDIO; the microphone only opens during the wake window. */
   val knockEnabled: Boolean = false,
@@ -67,7 +67,7 @@ public data class SleepTimerPreference(
       zoneCountedPercent = 70,
       zoneUncountedMinutes = 10,
       wakeWindowMinutes = 5,
-      extensionMinutes = 5,
+      extensionMinutes = 0,
       shakeEnabled = true,
       knockEnabled = false,
     )
@@ -75,7 +75,7 @@ public data class SleepTimerPreference(
     /** Bounds shared by the settings UI and the timer so both clamp to the same values. */
     public const val MIN_WAKE_WINDOW_MINUTES: Int = 1
     public const val MAX_WAKE_WINDOW_MINUTES: Int = 10
-    public const val MIN_EXTENSION_MINUTES: Int = 1
+    public const val MIN_EXTENSION_MINUTES: Int = 0
     public const val MAX_EXTENSION_MINUTES: Int = 60
     public const val MIN_COUNTED_PERCENT: Int = 0
     public const val MAX_COUNTED_PERCENT: Int = 100

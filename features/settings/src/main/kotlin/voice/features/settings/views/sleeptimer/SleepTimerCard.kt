@@ -178,11 +178,11 @@ internal fun SleepTimerCard(
       headlineContent = { Text(stringResource(StringsR.string.pref_sleep_extension)) },
       trailingContent = {
         Text(
-          text = pluralStringResource(
-            StringsR.plurals.minutes,
-            sleep.extensionMinutes,
-            sleep.extensionMinutes,
-          ),
+          text = if (sleep.extensionMinutes == 0) {
+            stringResource(StringsR.string.pref_sleep_extension_same)
+          } else {
+            pluralStringResource(StringsR.plurals.minutes, sleep.extensionMinutes, sleep.extensionMinutes)
+          },
           style = MaterialTheme.typography.bodyLarge,
         )
       },

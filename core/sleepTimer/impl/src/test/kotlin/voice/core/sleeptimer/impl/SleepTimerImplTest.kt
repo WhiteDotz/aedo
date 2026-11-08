@@ -242,7 +242,8 @@ class SleepTimerImplTest {
   @Test
   fun shake_does_not_cancel_second_countdown_after_window() = testScope.runTest {
     val longDuration = 4.minutes
-    val extension = SleepTimerPreference.Default.extensionMinutes.minutes
+    // no explicit extension configured: a wake signal buys the same stretch that was armed
+    val extension = longDuration
 
     sleepTimer.enable(SleepTimerMode.TimedWithDuration(longDuration))
 

@@ -163,6 +163,8 @@ fun BookPlayScreen(
           onAcceptSleepAtEndOfChapter = viewModel::onAcceptSleepAtEndOfChapter,
           onIncrementChapterCount = viewModel::incrementChapterCount,
           onDecrementChapterCount = viewModel::decrementChapterCount,
+          onCancelTimer = viewModel::cancelSleepTimer,
+          onExtendTimer = viewModel::extendSleepTimer,
         )
       }
     }

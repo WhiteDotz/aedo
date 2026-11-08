@@ -332,6 +332,15 @@
     <string name="review.feedback.button.yes">Send Feedback</string>
     <string name="review.feedback.button.no">Cancel</string>
     <string name="sleep_timer.title">Sweet dreams! 🌙</string>
+    <plurals name="sleep_timer_extend">
+      <item quantity="one">Add %1$d minute</item>
+      <item quantity="other">Add %1$d minutes</item>
+    </plurals>
+    <plurals name="sleep_timer_remaining">
+      <item quantity="one">%1$d minute left</item>
+      <item quantity="other">%1$d minutes left</item>
+    </plurals>
+    <string name="sleep_timer_cancel">Cancel sleep timer</string>
     <string name="sleep_timer.button.increment">Longer</string>
     <string name="sleep_timer.button.decrement">Shorter</string>
     <string name="end_of_chapter_subtitle">Includes your current chapter</string>
@@ -402,6 +411,7 @@
     </plurals>
     <string name="pref_sleep_wake_window">Listen for a sign for</string>
     <string name="pref_sleep_extension">Time a sign adds</string>
+    <string name="pref_sleep_extension_same">Same as the timer</string>
     <string name="pref_sleep_shake">Shake to extend</string>
     <string name="pref_sleep_knock">Knock to extend</string>
     <string name="pref_sleep_knock_info">Uses the microphone only during the wait after the timer ends. Needs microphone permission.</string>

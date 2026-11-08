@@ -348,6 +348,7 @@ class BookPlayViewModel(
   }
 
   fun onAcceptSleepTime(time: Int) {
+    armedMinutes = time
     updateSleepTimeViewState {
       rememberTimerStart()
       sleepTimer.enable(TimedWithDuration(time.minutes))
@@ -572,20 +573,35 @@ class BookPlayViewModel(
     }
   }
 
+  /** How long the last timer was armed for; a wake signal adds exactly that much again. */
+  private var armedMinutes: Int? = null
+
   fun toggleSleepTimer() {
     scope.launch {
       Logger.d("toggleSleepTimer while active=${sleepTimer.state.value}")
-      if (sleepTimer.state.value.enabled) {
-        sleepTimer.disable()
-        _dialogState.value = null
-      } else {
-        _dialogState.value = BookPlayDialogViewState.SleepTimer(
-          viewState = SleepTimerViewState(
-            customSleepTime = sleepTimerPreferenceStore.data.first().duration.inWholeMinutes.toInt(),
-          ),
-        )
-      }
+      // Tapping the moon never cancels: cancelling lives inside the sheet, next to "add more time", so a
+      // second tap cannot silently drop the timer the listener armed.
+      _dialogState.value = BookPlayDialogViewState.SleepTimer(
+        viewState = SleepTimerViewState(
+          customSleepTime = sleepTimerPreferenceStore.data.first().duration.inWholeMinutes.toInt(),
+          activeMinutes = (sleepTimer.state.value as? SleepTimerState.Enabled.WithDuration)
+            ?.leftDuration?.inWholeMinutes?.toInt(),
+        ),
+      )
     }
+  }
+
+  fun cancelSleepTimer() {
+    sleepTimer.disable()
+    dismissDialog()
+  }
+
+  fun extendSleepTimer() {
+    val extra = armedMinutes ?: return
+    val left = (sleepTimer.state.value as? SleepTimerState.Enabled.WithDuration)?.leftDuration
+      ?: return
+    sleepTimer.enable(TimedWithDuration(left + extra.minutes))
+    dismissDialog()
   }
 
   fun onBatteryOptimizationRequested() {

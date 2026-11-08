@@ -129,6 +129,17 @@
     <string name="review.request.title">¿Disfrutando de Aedo?</string>
     <string name="review.feedback.button.no">Cancelar</string>
     <string name="sleep_timer.title">¡Dulces sueños! 🌙</string>
+    <plurals name="sleep_timer_extend">
+      <item quantity="one">Añadir %1$d minuto</item>
+      <item quantity="many">Añadir %1$d minutos</item>
+      <item quantity="other">Añadir %1$d minutos</item>
+    </plurals>
+    <plurals name="sleep_timer_remaining">
+      <item quantity="one">Queda %1$d minuto</item>
+      <item quantity="many">Quedan %1$d minutos</item>
+      <item quantity="other">Quedan %1$d minutos</item>
+    </plurals>
+    <string name="sleep_timer_cancel">Cancelar temporizador</string>
     <string name="sleep_timer.button.increment">Más largo</string>
     <string name="sleep_timer.button.decrement">Más corto</string>
     <plurals name="minutes">
@@ -481,6 +492,7 @@
     </plurals>
     <string name="pref_sleep_wake_window">Escuchar una señal durante</string>
     <string name="pref_sleep_extension">Tiempo que suma una señal</string>
+    <string name="pref_sleep_extension_same">Igual que el temporizador</string>
     <string name="pref_sleep_shake">Agitar para extender</string>
     <string name="pref_sleep_knock">Golpes para extender</string>
     <string name="pref_sleep_knock_info">Usa el micrófono solo durante la espera después de que termina el temporizador. Necesita permiso de micrófono.</string>
