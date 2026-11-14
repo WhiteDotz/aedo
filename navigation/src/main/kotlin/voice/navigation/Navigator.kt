@@ -7,6 +7,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import voice.core.logging.api.Logger
 
 @SingleIn(AppScope::class)
 @Inject
@@ -18,6 +19,10 @@ class Navigator {
   private val scope = MainScope()
 
   fun goTo(destination: Destination) {
+    // Screen context for the diagnostic log: which section was open when something went wrong.
+    (destination as? Destination.Compose)?.let {
+      Logger.i("Pantalla: ${it.trackingName}")
+    }
     scope.launch {
       _navigationCommands.emit(NavigationCommand.GoTo(destination))
     }
@@ -30,6 +35,7 @@ class Navigator {
   }
 
   fun setRoot(destination: Destination.Compose) {
+    Logger.i("Pantalla (raíz): ${destination.trackingName}")
     scope.launch {
       _navigationCommands.emit(NavigationCommand.SetRoot(destination))
     }

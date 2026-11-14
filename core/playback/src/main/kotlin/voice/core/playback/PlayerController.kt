@@ -145,10 +145,14 @@ class PlayerController(
   }
 
   fun previous() = executeAfterPrepare { controller ->
+    // Queue context for the diagnostic log: the transition itself is logged by the play state listener,
+    // but this names the user action that caused it.
+    Logger.i("Cola: salto al capítulo anterior")
     controller.sendCustomCommand(CustomCommand.ForceSeekToPrevious)
   }
 
   fun next() = executeAfterPrepare { controller ->
+    Logger.i("Cola: salto al capítulo siguiente")
     controller.sendCustomCommand(CustomCommand.ForceSeekToNext)
   }
 
@@ -172,10 +176,18 @@ class PlayerController(
       return true
     }
     val book = bookRepository.get(bookId) ?: return false
+    if (loggedBookId != bookId) {
+      loggedBookId = bookId
+      // Context for the diagnostic log: what was playing when something went wrong.
+      Logger.i("Libro en reproducción: ${book.content.name} — ${book.content.author ?: "autor desconocido"}")
+    }
     controller.setMediaItem(mediaItemProvider.mediaItem(book))
     controller.prepare()
     return true
   }
+
+  @Volatile
+  private var loggedBookId: BookId? = null
 
   private fun MediaController.currentBookId(): BookId? {
     val currentMediaItem = currentMediaItem ?: return null

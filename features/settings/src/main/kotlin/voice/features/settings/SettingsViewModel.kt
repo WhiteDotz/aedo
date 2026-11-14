@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -41,6 +42,7 @@ import voice.core.data.store.ThemeModeStore
 import voice.core.featureflag.FeatureFlag
 import voice.core.featureflag.FolderPickerInSettingsFeatureFlagQualifier
 import voice.core.scanner.MediaScanTrigger
+import voice.core.sleeptimer.KnockDetector
 import voice.navigation.Destination
 import voice.navigation.Navigator
 import voice.navigation.Origin
@@ -85,12 +87,20 @@ class SettingsViewModel(
   private val ignoreFileTagsStore: DataStore<Boolean>,
   private val mediaScanTrigger: MediaScanTrigger,
   private val remoteSources: RemoteSourceRepo,
+  private val knockDetector: KnockDetector,
   dispatcherProvider: DispatcherProvider,
 ) : RetainedViewModel(MainScope(dispatcherProvider)),
   SettingsListener {
   private val _viewEffects = MutableSharedFlow<SettingsViewEffect>(extraBufferCapacity = 1)
   internal val viewEffects: SharedFlow<SettingsViewEffect> = _viewEffects.asSharedFlow()
   private val dialog = mutableStateOf<SettingsViewState.Dialog?>(null)
+
+  /**
+   * Cold: the microphone opens only while the calibrator in settings collects it. A function, not a
+   * captured value, because the detector answers `emptyFlow()` when RECORD_AUDIO is still missing —
+   * and the calibrator asks for the permission itself, so the answer has to be re-asked after the grant.
+   */
+  internal fun knockMeter(): Flow<Double> = knockDetector.meter()
 
   @Composable
   fun viewState(): SettingsViewState {
@@ -155,6 +165,7 @@ class SettingsViewModel(
         extensionMinutes = autoSleepTimer.extensionMinutes,
         shakeEnabled = autoSleepTimer.shakeEnabled,
         knockEnabled = autoSleepTimer.knockEnabled,
+        knockThresholdLevel = autoSleepTimer.knockThresholdLevel,
       ),
       ignoreFileTags = ignoreFileTags,
     )
@@ -297,6 +308,10 @@ class SettingsViewModel(
     }
     val url = "$BUG_REPORT_URL?$query"
     navigator.goTo(Destination.Website(url))
+  }
+
+  override fun openDiagnosticsLog() {
+    navigator.goTo(Destination.DiagnosticsLog)
   }
 
   override fun onMediaButtonDoubleClickRowClick() {
@@ -451,6 +466,19 @@ class SettingsViewModel(
   override fun setSleepKnockEnabled(enabled: Boolean) {
     scope.launch {
       sleepTimerPreferenceStore.updateData { it.copy(knockEnabled = enabled) }
+    }
+  }
+
+  override fun setSleepKnockThreshold(level: Int) {
+    scope.launch {
+      sleepTimerPreferenceStore.updateData {
+        it.copy(
+          knockThresholdLevel = level.coerceIn(
+            SleepTimerPreference.MIN_KNOCK_THRESHOLD_LEVEL,
+            SleepTimerPreference.MAX_KNOCK_THRESHOLD_LEVEL,
+          ),
+        )
+      }
     }
   }
 

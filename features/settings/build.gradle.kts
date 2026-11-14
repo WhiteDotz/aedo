@@ -9,8 +9,10 @@ dependencies {
   implementation(projects.navigation)
   implementation(projects.core.strings)
   implementation(projects.core.featureflag)
+  implementation(projects.core.logging.diagnostic)
   implementation(projects.core.playback)
   implementation(projects.core.scanner)
+  implementation(projects.core.sleepTimer.api)
   implementation(projects.core.ui)
   implementation(projects.core.data.api)
 

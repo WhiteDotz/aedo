@@ -154,6 +154,7 @@ dependencies {
   implementation(projects.core.common)
   implementation(projects.core.data.api)
   implementation(projects.core.data.impl)
+  implementation(projects.core.logging.diagnostic)
   implementation(projects.core.playback)
   implementation(projects.core.scanner)
   implementation(projects.core.featureflag)

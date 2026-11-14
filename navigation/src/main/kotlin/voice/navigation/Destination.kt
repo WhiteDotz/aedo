@@ -142,6 +142,11 @@ sealed interface Destination {
     override val trackingName: String get() = "OpenSourceLicenses"
   }
 
+  @Serializable
+  data object DiagnosticsLog : Compose {
+    override val trackingName: String get() = "DiagnosticsLog"
+  }
+
   data object BatteryOptimization : Destination
 
   @Serializable

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
@@ -66,6 +67,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import voice.core.common.rootGraphAs
 import voice.core.data.GridMode
 import voice.core.data.sleeptimer.SleepTimerPreference
@@ -99,6 +102,7 @@ private fun Settings(
   viewState: SettingsViewState,
   listener: SettingsListener,
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+  knockMeter: () -> Flow<Double> = { emptyFlow() },
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   var showAppearanceSettings by rememberSaveable { mutableStateOf(false) }
@@ -313,6 +317,7 @@ private fun Settings(
               autoSleepTimer = viewState.autoSleepTimer,
               autoResetEnabled = viewState.sleepTimerAutoResetEnabled,
               sleep = viewState.sleep,
+              knockMeter = knockMeter,
               listener = listener,
             )
           }
@@ -398,6 +403,24 @@ private fun Settings(
               contentColor = MaterialTheme.colorScheme.onErrorContainer,
               onClick = listener::reportProblem,
             )
+            SettingsGroup {
+              ListItem(
+                modifier = Modifier.clickable { listener.openDiagnosticsLog() },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = {
+                  Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null)
+                },
+                headlineContent = {
+                  Text(stringResource(StringsR.string.diagnostics_log_title))
+                },
+                supportingContent = {
+                  Text(stringResource(StringsR.string.diagnostics_log_summary))
+                },
+                trailingContent = {
+                  Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                },
+              )
+            }
           }
         }
       }
@@ -427,6 +450,23 @@ private fun Settings(
               },
               headlineContent = {
                 Text(stringResource(StringsR.string.open_source_licenses))
+              },
+              trailingContent = {
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+              },
+            )
+            SettingsDivider()
+            ListItem(
+              modifier = Modifier.clickable { listener.openDiagnosticsLog() },
+              colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+              leadingContent = {
+                Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null)
+              },
+              headlineContent = {
+                Text(stringResource(StringsR.string.diagnostics_log_title))
+              },
+              supportingContent = {
+                Text(stringResource(StringsR.string.diagnostics_log_summary))
               },
               trailingContent = {
                 Icon(Icons.Outlined.ChevronRight, contentDescription = null)
@@ -484,7 +524,7 @@ fun Settings() {
       }
     }
   }
-  Settings(viewState, viewModel, snackbarHostState)
+  Settings(viewState, viewModel, snackbarHostState, viewModel::knockMeter)
 }
 
 @Composable

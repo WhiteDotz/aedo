@@ -13,6 +13,8 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -65,6 +67,8 @@ private class TestKnockDetector : KnockDetector {
   override fun release() {
     prepared = false
   }
+
+  override fun meter(): Flow<Double> = emptyFlow()
 
   fun knock() {
     knocks.trySend(Unit)
@@ -265,6 +269,41 @@ class SleepTimerImplTest {
 
     coVerify(exactly = 2) { playerController.pauseWithRewind(any()) }
     sleepTimer.state.value shouldBe SleepTimerState.Disabled
+  }
+
+  @Test
+  fun `a knock extends the timer, and the second knock extends it again`() = testScope.runTest {
+    sleepTimerPreferenceStore.updateData {
+      it.copy(shakeEnabled = false, knockEnabled = true, wakeWindowMinutes = 1, extensionMinutes = 1)
+    }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(1)
+    knockDetector.prepared shouldBe true
+
+    // First grace window: one knock buys the extension.
+    advanceTimeBy(10.seconds + 1.seconds)
+    runCurrent()
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+    knockDetector.knock()
+    runCurrent()
+    verify(exactly = 1) { playerController.play() }
+
+    // Second grace window — the reported bug: the knock used to stop answering here. The listener
+    // must still be prepared and still extend the timer.
+    knockDetector.prepared shouldBe true
+    advanceTimeBy(1.minutes + 1.seconds)
+    runCurrent()
+    coVerify(exactly = 2) { playerController.pauseWithRewind(any()) }
+    knockDetector.knock()
+    runCurrent()
+    verify(exactly = 2) { playerController.play() }
+
+    // Third window: nobody wakes, the night ends and the listener is finally released instead of
+    // leaving the microphone service up until the process dies.
+    advanceTimeBy(1.minutes + 1.minutes + 1.seconds)
+    runCurrent()
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    knockDetector.prepared shouldBe false
   }
 
   @Test

@@ -4,8 +4,14 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import voice.core.data.sleeptimer.SleepTimerPreference
+import kotlin.IgnorableReturnValue
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -14,8 +20,7 @@ import kotlin.math.sqrt
  *
  * Raw [AudioRecord] instead of speech recognition on purpose: nothing is decoded, transcribed or
  * kept — only the loudness of 20 ms windows leaves this class, and only a boolean leaves the
- * process. The noise floor adapts so a fan or a neighbour's TV does not count, and the cluster
- * window is wide enough for a tired hand and narrow enough to reject clapping along to a podcast.
+ * process. The pattern decision lives in [KnockPattern]; this class only owns the microphone.
  */
 internal class KnockCapture(
   private val source: Int = MediaRecorder.AudioSource.MIC,
@@ -23,7 +28,42 @@ internal class KnockCapture(
 
   /** @return true when a 2–3 knock pattern was heard before the caller was cancelled. */
   @SuppressLint("MissingPermission") // the caller checks RECORD_AUDIO before starting the service
-  suspend fun listen(): Boolean {
+  suspend fun listen(minKnockLevel: Double): Boolean {
+    val pattern = KnockPattern(minKnockLevel)
+    var elapsedMs = 0L
+    return readFrames { buffer, read ->
+      elapsedMs += FRAME_MS
+      pattern.onFrame(elapsedMs, rms(buffer, read))
+    }
+  }
+
+  /**
+   * The live meter for the threshold calibrator: emits the current loudness, 0..1 of the knock
+   * meter scale, every other frame. Cold flow — collecting opens the microphone, leaving the
+   * collection closes it.
+   */
+  fun levels(): Flow<Double> = flow {
+    var framesSinceEmit = 0
+    readFrames { buffer, read ->
+      if (framesSinceEmit++ % 2 == 0) {
+        val fraction = (rms(buffer, read) / SleepTimerPreference.MAX_KNOCK_THRESHOLD_RMS).coerceIn(0.0, 1.0)
+        emit(fraction)
+      }
+      false
+    }
+  }.flowOn(Dispatchers.IO)
+
+  /**
+   * Owns one [AudioRecord] for as long as [onFrame] keeps returning false. The blocking read is
+   * bounded by the frame size, so cancellation (the grace window ending, the meter screen
+   * closing) lets the `finally` below release the microphone within a frame.
+   *
+   * @return false when the microphone could not be opened or the caller was cancelled; true as
+   * soon as [onFrame] returns true.
+   */
+  @SuppressLint("MissingPermission") // the caller checks RECORD_AUDIO before starting
+  @IgnorableReturnValue // levels() runs until the collector is cancelled; why it ended is irrelevant there
+  private suspend fun readFrames(onFrame: suspend (buffer: ShortArray, read: Int) -> Boolean): Boolean {
     val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING)
     if (minBuffer <= 0) return false
     val frameBytes = FRAME_SAMPLES * 2
@@ -38,36 +78,13 @@ internal class KnockCapture(
       record.release()
       return false
     }
-    var noiseFloor = INITIAL_NOISE_FLOOR
-    var knockCount = 0
-    var firstKnockAtMs = 0L
-    var lastKnockAtMs = 0L
     val buffer = ShortArray(FRAME_SAMPLES)
-    var elapsedMs = 0L
     try {
       record.startRecording()
       while (currentCoroutineContext().isActive) {
         val read = record.read(buffer, 0, buffer.size)
         if (read <= 0) continue
-        elapsedMs += FRAME_MS
-        val level = rms(buffer, read)
-        val threshold = max(noiseFloor * NOISE_RATIO, MIN_KNOCK_LEVEL)
-        if (level < threshold) {
-          // Only quiet frames teach the floor, so a run of knocks cannot raise the bar that is
-          // supposed to catch them.
-          noiseFloor = noiseFloor * (1 - NOISE_ADAPTATION) + level * NOISE_ADAPTATION
-          if (knockCount > 0 && elapsedMs - lastKnockAtMs > CLUSTER_GAP_MS) knockCount = 0
-          continue
-        }
-        if (elapsedMs - lastKnockAtMs < MIN_KNOCK_GAP_MS) continue
-        if (knockCount == 0 || elapsedMs - firstKnockAtMs > CLUSTER_GAP_MS) {
-          knockCount = 1
-          firstKnockAtMs = elapsedMs
-        } else {
-          knockCount++
-        }
-        lastKnockAtMs = elapsedMs
-        if (knockCount >= KNOCKS_TO_WAKE) return true
+        if (onFrame(buffer, read)) return true
       }
     } finally {
       // stop() throws when the recorder never started; the release below still matters.
@@ -99,12 +116,5 @@ internal class KnockCapture(
     const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
     const val FRAME_SAMPLES = 320 // 20 ms
     const val FRAME_MS = 20L
-    const val INITIAL_NOISE_FLOOR = 120.0
-    const val NOISE_RATIO = 5.0
-    const val MIN_KNOCK_LEVEL = 900.0
-    const val NOISE_ADAPTATION = 0.02
-    const val MIN_KNOCK_GAP_MS = 120L
-    const val CLUSTER_GAP_MS = 1_500L
-    const val KNOCKS_TO_WAKE = 2
   }
 }

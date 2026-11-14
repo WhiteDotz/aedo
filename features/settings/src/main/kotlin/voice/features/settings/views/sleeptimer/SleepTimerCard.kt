@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import voice.core.data.sleeptimer.SleepZoneMode
 import voice.core.ui.VoiceTheme
 import voice.features.settings.SettingsListener
@@ -40,6 +42,7 @@ internal fun SleepTimerCard(
   autoSleepTimer: SettingsViewState.AutoSleepTimerViewState,
   autoResetEnabled: Boolean,
   sleep: SettingsViewState.SleepSettingsViewState,
+  knockMeter: () -> Flow<Double>,
   listener: SettingsListener,
 ) {
   Column(modifier = Modifier.padding(vertical = 8.dp)) {
@@ -198,6 +201,14 @@ internal fun SleepTimerCard(
       checked = sleep.knockEnabled,
       onCheckedChange = listener::setSleepKnockEnabled,
     )
+
+    if (sleep.knockEnabled) {
+      KnockThresholdRow(
+        thresholdLevel = sleep.knockThresholdLevel,
+        meter = knockMeter,
+        onThresholdChange = listener::setSleepKnockThreshold,
+      )
+    }
   }
 }
 
@@ -275,6 +286,7 @@ private fun SleepTimerCardPreview() {
       autoSleepTimer = SettingsViewState.AutoSleepTimerViewState.preview(),
       autoResetEnabled = true,
       sleep = SettingsViewState.SleepSettingsViewState(),
+      knockMeter = { emptyFlow() },
       listener = SettingsListener.noop(),
     )
   }

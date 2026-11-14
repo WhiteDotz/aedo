@@ -57,6 +57,7 @@ class SleepTimerImpl internal constructor(
   override fun enable(mode: SleepTimerMode) {
     disable() // cancel any active job first
     lastMode = mode
+    Logger.i("Temporizador de sueño activado: ${mode.describe()}")
 
     job = scope.launch {
       when (mode) {
@@ -87,6 +88,9 @@ class SleepTimerImpl internal constructor(
     lastMode = null
     countedBoundaries.clear()
     knockDetector.release()
+    if (_state.value.enabled) {
+      Logger.i("Temporizador de sueño desactivado")
+    }
     _state.value = SleepTimerState.Disabled
     // A timer that is dropped (by the user, by a stale pause, by the end of the grace window) must
     // hand progress back: otherwise the tail of a cancelled timer keeps the book frozen in place.
@@ -192,6 +196,10 @@ class SleepTimerImpl internal constructor(
     } else {
       // Nobody moved: the night is over. Hand the gate back so the next morning saves normally.
       progressGate.resumeCounting()
+      // The prepared knock service has no next grace window to serve; keeping it would leave a
+      // foreground notification up until the process dies. Detect() itself never stops it — the
+      // extension path needs it alive — so the cleanup belongs to whoever knows the chain is over.
+      if (preference.knockEnabled) knockDetector.release()
     }
   }
 
@@ -277,4 +285,10 @@ class SleepTimerImpl internal constructor(
     /** Long enough that a normal interruption (door, kettle, phone call) keeps the timer armed. */
     val STALE_PAUSE_TIMEOUT = 30.minutes
   }
+}
+
+private fun SleepTimerMode.describe(): String = when (this) {
+  is SleepTimerMode.TimedWithDuration -> "duración ${duration.inWholeMinutes} min"
+  SleepTimerMode.TimedWithDefault -> "duración predeterminada"
+  is SleepTimerMode.EndOfChapter -> "fin de capítulo ($chapters restantes)"
 }

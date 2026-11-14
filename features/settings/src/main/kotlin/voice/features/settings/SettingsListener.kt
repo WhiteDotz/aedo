@@ -36,6 +36,7 @@ interface SettingsListener {
   fun openPrivacyPolicy()
   fun suggestIdea()
   fun reportProblem()
+  fun openDiagnosticsLog()
 
   fun onMediaButtonDoubleClickRowClick()
   fun onMediaButtonTripleClickRowClick()
@@ -65,6 +66,7 @@ interface SettingsListener {
   fun setSleepExtensionMinutes(minutes: Int)
   fun setSleepShakeEnabled(enabled: Boolean)
   fun setSleepKnockEnabled(enabled: Boolean)
+  fun setSleepKnockThreshold(level: Int)
 
   fun setIgnoreFileTags(enabled: Boolean)
   fun onIgnoreFileTagsInfoClick()
@@ -98,6 +100,7 @@ interface SettingsListener {
       override fun openPrivacyPolicy() {}
       override fun suggestIdea() {}
       override fun reportProblem() {}
+      override fun openDiagnosticsLog() {}
 
       override fun onMediaButtonDoubleClickRowClick() {}
       override fun onMediaButtonTripleClickRowClick() {}
@@ -127,6 +130,7 @@ interface SettingsListener {
       override fun setSleepExtensionMinutes(minutes: Int) {}
       override fun setSleepShakeEnabled(enabled: Boolean) {}
       override fun setSleepKnockEnabled(enabled: Boolean) {}
+      override fun setSleepKnockThreshold(level: Int) {}
 
       override fun setIgnoreFileTags(enabled: Boolean) {}
       override fun onIgnoreFileTagsInfoClick() {}

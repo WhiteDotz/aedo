@@ -29,6 +29,7 @@ import voice.core.data.ThemeMode
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.scanner.MediaScanTrigger
+import voice.core.sleeptimer.KnockDetector
 import voice.navigation.Destination
 import voice.navigation.Navigator
 
@@ -55,6 +56,7 @@ class SettingsViewModelTest {
   private val experimentalPlaybackPersistenceStore = MemoryDataStore(false)
   private val ignoreFileTagsStore = MemoryDataStore(false)
   private val mediaScanTrigger = mockk<MediaScanTrigger>(relaxed = true)
+  private val knockDetector = mockk<KnockDetector>(relaxed = true)
 
   private val viewModel = SettingsViewModel(
     themeModeStore = themeModeStore,
@@ -75,6 +77,7 @@ class SettingsViewModelTest {
     ignoreFileTagsStore = ignoreFileTagsStore,
     mediaScanTrigger = mediaScanTrigger,
     remoteSources = mockk(relaxed = true),
+    knockDetector = knockDetector,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
   )
 

@@ -5,6 +5,7 @@ import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.ThemeMode
+import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.sleeptimer.SleepZoneMode
 import java.time.LocalTime
 import kotlin.time.Duration
@@ -82,6 +83,7 @@ data class SettingsViewState(
     val extensionMinutes: Int = 5,
     val shakeEnabled: Boolean = true,
     val knockEnabled: Boolean = false,
+    val knockThresholdLevel: Int = SleepTimerPreference.DEFAULT_KNOCK_THRESHOLD_LEVEL,
   )
 
   data class AutoSleepTimerViewState(

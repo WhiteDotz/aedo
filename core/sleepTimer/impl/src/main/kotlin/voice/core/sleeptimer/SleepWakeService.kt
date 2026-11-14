@@ -25,6 +25,11 @@ import voice.core.strings.R as StringsR
  * [ACTION_PREPARE] runs while the app is still visible — Android 14+ refuses to start a microphone foreground
  * service from the background, and by the time the timer fires the screen is off. [ACTION_LISTEN] only starts
  * reading frames once the timer runs out, so the microphone itself is open for the grace window, not all night.
+ *
+ * The service survives from one grace window to the next: a knock extends the timer, and that
+ * extension ends in another grace window that must listen again. Stopping here would mean
+ * restarting a microphone service from the background, which Android refuses — the knock used to
+ * work exactly once per night because of that. Only [KnockDetector.release] takes the service down.
  */
 class SleepWakeService : Service() {
 
@@ -41,12 +46,18 @@ class SleepWakeService : Service() {
     return when (intent?.action) {
       ACTION_LISTEN -> {
         if (!enterForeground()) return START_NOT_STICKY
-        startCapture()
+        val threshold = intent.getDoubleExtra(
+          EXTRA_MIN_KNOCK_LEVEL,
+          KnockPattern.DEFAULT_MIN_KNOCK_LEVEL,
+        )
+        startCapture(threshold)
         START_NOT_STICKY
       }
       else -> {
-        // Prepared, not listening yet: the notification says so and no frame is read.
+        // Prepared, not listening: no frame is read. PREPARE also parks an ongoing capture, so the
+        // microphone closes the moment the grace window ends while the service stays for the next one.
         if (!enterForeground()) return START_NOT_STICKY
+        stopCapture()
         START_NOT_STICKY
       }
     }
@@ -78,16 +89,25 @@ class SleepWakeService : Service() {
     }
   }
 
-  private fun startCapture() {
-    if (captureJob?.isActive == true) return
+  private fun startCapture(minKnockLevel: Double) {
+    // Replace, never skip: a stale capture winding down after PREPARE cancelled it must not block
+    // the next grace window from opening its own microphone.
+    stopCapture()
     captureJob = scope.launch {
-      val heard = KnockCapture().listen()
+      val heard = KnockCapture().listen(minKnockLevel)
       if (heard) {
         Logger.i("Knock pattern heard — handing the signal to the sleep timer")
         SleepWakeSignals.knockDetected()
       }
-      stopSelf()
+      // No stopSelf() here: the extension this knock buys still needs this service in the
+      // foreground. The microphone is already closed — listen() released it — and PREPARE will
+      // park the rest of the service until the next grace window or release().
     }
+  }
+
+  private fun stopCapture() {
+    captureJob?.cancel()
+    captureJob = null
   }
 
   override fun onDestroy() {
@@ -110,6 +130,9 @@ class SleepWakeService : Service() {
   companion object {
     const val ACTION_PREPARE = "voice.core.sleeptimer.PREPARE"
     const val ACTION_LISTEN = "voice.core.sleeptimer.LISTEN"
+
+    /** The RMS bar from the user's threshold setting; set by [KnockDetectorImpl]. */
+    const val EXTRA_MIN_KNOCK_LEVEL = "voice.core.sleeptimer.MIN_KNOCK_LEVEL"
 
     private const val CHANNEL_ID = "sleep_wake"
     private const val NOTIFICATION_ID = 4711
