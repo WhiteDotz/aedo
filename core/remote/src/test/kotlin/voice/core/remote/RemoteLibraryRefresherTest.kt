@@ -111,7 +111,7 @@ class RemoteLibraryRefresherTest {
 
     refresher.refreshAll() shouldBe RefreshAllResult.NoSources
 
-    coVerify(exactly = 0) { crawler.crawl(any(), any()) }
+    coVerify(exactly = 0) { crawler.crawl(any(), any()).let { } }
   }
 
   @Test

@@ -181,7 +181,7 @@ class BookOverviewRemoteItemsTest {
       viewModel.refreshRemoteSources()
       advanceUntilIdle()
 
-      coVerify(exactly = 1) { refresher.refreshAll() }
+      coVerify(exactly = 1) { refresher.refreshAll().let { } }
       awaitItem() shouldBe RefreshAllResult.Ok(books = 2)
     }
   }
