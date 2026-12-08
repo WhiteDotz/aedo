@@ -32,9 +32,9 @@ import voice.core.playback.PlayerController
 import voice.core.playback.playstate.PlayStateManager
 import voice.core.sleeptimer.KnockDetector
 import voice.core.sleeptimer.ShakeDetector
+import voice.core.sleeptimer.SleepProgressGateImpl
 import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerImpl
-import voice.core.sleeptimer.SleepProgressGateImpl
 import voice.core.sleeptimer.SleepTimerMode
 import voice.core.sleeptimer.SleepTimerState
 import kotlin.time.Duration.Companion.minutes

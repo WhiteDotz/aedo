@@ -79,7 +79,10 @@ class KnockDetectorImpl(
     return granted
   }
 
-  private fun intent(action: String, minKnockLevel: Double? = null): Intent {
+  private fun intent(
+    action: String,
+    minKnockLevel: Double? = null,
+  ): Intent {
     val intent = Intent(context, SleepWakeService::class.java).setAction(action)
     if (minKnockLevel != null) intent.putExtra(SleepWakeService.EXTRA_MIN_KNOCK_LEVEL, minKnockLevel)
     return intent

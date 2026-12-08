@@ -48,10 +48,10 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import voice.core.data.BookId
-import voice.core.strings.R as StringsR
 import voice.core.ui.sharedBookCover
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.features.bookOverview.overview.showsProgress
+import voice.core.strings.R as StringsR
 
 @Composable
 internal fun BookshelfBook(

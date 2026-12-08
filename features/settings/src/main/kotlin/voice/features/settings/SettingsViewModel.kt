@@ -26,10 +26,10 @@ import voice.core.data.ThemeMode
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.sleeptimer.SleepZoneMode
-import voice.core.data.store.FadeOutStore
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.BooksPerRowStore
 import voice.core.data.store.ExperimentalPlaybackPersistenceStore
+import voice.core.data.store.FadeOutStore
 import voice.core.data.store.GridModeStore
 import voice.core.data.store.IgnoreFileTagsStore
 import voice.core.data.store.LockscreenSecondaryTextModeStore

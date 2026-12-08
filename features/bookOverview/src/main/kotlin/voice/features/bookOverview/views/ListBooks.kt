@@ -49,9 +49,9 @@ import voice.core.data.remote.DownloadState
 import voice.core.ui.ImmutableFile
 import voice.core.ui.sharedBookCover
 import voice.features.bookOverview.overview.BookOverviewItemViewState
-import voice.features.bookOverview.overview.showsProgress
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
 import voice.features.bookOverview.overview.RemoteItemState
+import voice.features.bookOverview.overview.showsProgress
 import voice.features.bookOverview.shelves.LibraryEntryTile
 import voice.features.bookOverview.shelves.LibrarySection
 import voice.features.bookOverview.shelves.LibraryShelfDragState

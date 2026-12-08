@@ -22,9 +22,7 @@ import kotlin.math.sqrt
  * kept — only the loudness of 20 ms windows leaves this class, and only a boolean leaves the
  * process. The pattern decision lives in [KnockPattern]; this class only owns the microphone.
  */
-internal class KnockCapture(
-  private val source: Int = MediaRecorder.AudioSource.MIC,
-) {
+internal class KnockCapture(private val source: Int = MediaRecorder.AudioSource.MIC) {
 
   /** @return true when a 2–3 knock pattern was heard before the caller was cancelled. */
   @SuppressLint("MissingPermission") // the caller checks RECORD_AUDIO before starting the service

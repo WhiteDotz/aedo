@@ -5,11 +5,15 @@ on:
     branches: [main]
   pull_request:
   workflow_call: { }
+  workflow_dispatch: { }
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# Instrumentation tests run on demand via .github/workflows/instrumentation.yml
+# (workflow_dispatch) because free GitHub Ubuntu runners only provide 7 GB RAM
+# and ~14 GB free disk, and swiftshader_indirect segfaults qemu on this app.
 jobs:
   screenshots:
     runs-on: ubuntu-latest
@@ -27,7 +31,7 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/build_setup
@@ -38,9 +42,10 @@ jobs:
         with:
           name: lint-report
           path: app/build/reports/**/*.html
+
   unit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/build_setup
@@ -53,42 +58,11 @@ jobs:
           report_paths: '**/test-results/**/TEST-*.xml'
           check_name: "Unit Tests"
           annotate_only: true
-
-  instrumentation:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/build_setup
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Run Critical Android Smoke Tests
-        run: >-
-          ./gradlew :app:voiceDeviceLibreDebugAndroidTest
-          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-          -Pandroid.testInstrumentationRunnerArguments.class=voice.app.AppLaunchSmokeTest,voice.app.SleepTimerIntegrationTest,voice.app.FeatureRegressionTest,voice.app.AndroidAutoMediaButtonTest
-      - name: Publish JUnit Report
-        uses: mikepenz/action-junit-report@v6
-        if: always()
-        with:
-          report_paths: 'app/build/outputs/androidTest-results/**/TEST-*.xml'
-          check_name: "Instrumentation Tests"
-          annotate_only: true
-      - name: Retain emulator failure reports
+      - name: Upload libreDebug APK
         uses: actions/upload-artifact@v6
-        if: failure()
+        if: success()
         with:
-          name: instrumentation-reports
-          path: |
-            app/build/reports/androidTests/**
-            app/build/outputs/androidTest-results/**
-            app/build/outputs/managed_device_android_test_additional_output/**
-      - name: Report runner memory on failure
-        if: failure()
-        run: |
-          free -h
-          ps -eo comm,rss --sort=-rss | head -n 12
-          sudo dmesg | tail -n 40
+          name: aedo-libre-debug-apk
+          path: app/build/outputs/apk/libre/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7

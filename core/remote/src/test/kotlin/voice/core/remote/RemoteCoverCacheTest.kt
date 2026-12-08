@@ -132,7 +132,11 @@ class RemoteCoverCacheTest {
   fun `art carried inside the audio is read with byte ranges instead of a download`() = runTest {
     served = m4b(artwork = JPEG)
     // the server folder has the audio alone: the cover can only come out of the container
-    val inContainer = book.copy(coverPath = null, coverVersion = null, files = listOf(RemoteFile("El túnel.m4b", served.size.toLong(), 1_700_000_000_000)))
+    val inContainer = book.copy(
+      coverPath = null,
+      coverVersion = null,
+      files = listOf(RemoteFile("El túnel.m4b", served.size.toLong(), 1_700_000_000_000)),
+    )
 
     cache.fetch(source, inContainer, null)
 
@@ -145,7 +149,11 @@ class RemoteCoverCacheTest {
   @Test
   fun `a book without a sibling image and without embedded art has no cover`() = runTest {
     served = m4b(artwork = null)
-    val inContainer = book.copy(coverPath = null, coverVersion = null, files = listOf(RemoteFile("El túnel.m4b", served.size.toLong(), null)))
+    val inContainer = book.copy(
+      coverPath = null,
+      coverVersion = null,
+      files = listOf(RemoteFile("El túnel.m4b", served.size.toLong(), null)),
+    )
 
     cache.fetch(source, inContainer, null)
 
@@ -177,12 +185,18 @@ class RemoteCoverCacheTest {
     val REQUIRE_RANGE = Regex("bytes=(\\d+)-(\\d*)")
     val JPEG = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + "art".toByteArray()
 
-    fun box(type: String, vararg children: ByteArray): ByteArray {
+    fun box(
+      type: String,
+      vararg children: ByteArray,
+    ): ByteArray {
       val payload = children.reduceOrNull { a, b -> a + b } ?: ByteArray(0)
       return boxOf(type, payload)
     }
 
-    fun boxOf(type: String, payload: ByteArray): ByteArray = int32(payload.size + 8) + type.toByteArray() + payload
+    fun boxOf(
+      type: String,
+      payload: ByteArray,
+    ): ByteArray = int32(payload.size + 8) + type.toByteArray() + payload
 
     fun int32(value: Int): ByteArray =
       byteArrayOf((value ushr 24).toByte(), (value ushr 16).toByte(), (value ushr 8).toByte(), value.toByte())

@@ -82,8 +82,10 @@ class RealServerCoverSmokeTest {
     val cover = cache.fileFor(book).shouldNotBeNull()
     // every image the app can show starts with a known signature; the decoder rejects anything else
     val signature = cover.readBytes().copyOf(8)
-    (signature.take(2) == listOf(0xFF.toByte(), 0xD8.toByte()) ||
-      signature.take(4) == listOf(0x89.toByte(), 0x50.toByte(), 0x4E.toByte(), 0x47.toByte())) shouldBe true
+    (
+      signature.take(2) == listOf(0xFF.toByte(), 0xD8.toByte()) ||
+        signature.take(4) == listOf(0x89.toByte(), 0x50.toByte(), 0x4E.toByte(), 0x47.toByte())
+      ) shouldBe true
     (cover.length() > 1_000L) shouldBe true
   }
 }

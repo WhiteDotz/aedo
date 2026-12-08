@@ -1,7 +1,6 @@
 package voice.features.settings.views
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.ViewList
@@ -71,16 +71,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import voice.core.common.rootGraphAs
 import voice.core.data.GridMode
-import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
+import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.ui.VoiceTheme
 import voice.features.settings.SettingsListener
-import voice.features.settings.views.sleeptimer.SleepTailDialog
 import voice.features.settings.SettingsViewEffect
 import voice.features.settings.SettingsViewModel
 import voice.features.settings.SettingsViewState
 import voice.features.settings.views.sleeptimer.AutoSleepTimerDurationDialog
+import voice.features.settings.views.sleeptimer.SleepTailDialog
 import voice.features.settings.views.sleeptimer.SleepTimerCard
 import voice.navigation.Destination
 import voice.navigation.NavEntryProvider

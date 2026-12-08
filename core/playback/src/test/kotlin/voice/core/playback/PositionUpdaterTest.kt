@@ -26,9 +26,9 @@ import voice.core.data.ChapterId
 import voice.core.data.repo.BookRepository
 import voice.core.data.sleeptimer.SleepStop
 import voice.core.featureflag.MemoryFeatureFlag
-import voice.core.sleeptimer.SleepProgressGate
 import voice.core.playback.session.MediaId
 import voice.core.playback.session.search.book
+import voice.core.sleeptimer.SleepProgressGate
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 

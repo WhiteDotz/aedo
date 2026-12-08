@@ -2,11 +2,11 @@ package voice.features.playbackScreen.view
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,20 +93,20 @@ internal fun SliderRow(
     Box(Modifier.weight(1F)) {
       SliderMarks(listenedFraction, timerFraction)
       Slider(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 8.dp),
-      enabled = enabled,
-      value = displayedFraction,
-      onValueChange = {
-        dragging = true
-        localValue = it
-      },
-      onValueChangeFinished = {
-        onSeek(duration * localValue.toDouble())
-        heldAfterSeek = localValue
-        dragging = false
-      },
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 8.dp),
+        enabled = enabled,
+        value = displayedFraction,
+        onValueChange = {
+          dragging = true
+          localValue = it
+        },
+        onValueChangeFinished = {
+          onSeek(duration * localValue.toDouble())
+          heldAfterSeek = localValue
+          dragging = false
+        },
       )
     }
     Text(

@@ -1,10 +1,5 @@
 package voice.features.playbackScreen
 
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Box
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SharedTransitionScope
@@ -13,6 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -20,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -43,6 +43,7 @@ import voice.core.strings.R as StringsR
 @Composable
 fun BookPlayScreen(
   bookId: BookId,
+  modifier: Modifier = Modifier,
   sharedTransitionScope: SharedTransitionScope? = null,
 ) {
   val viewModel = retain(bookId.value) {
@@ -54,7 +55,7 @@ fun BookPlayScreen(
   val dialogState = viewModel.dialogState.value
   val viewState = viewModel.viewState()
   if (viewState == null) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       CircularProgressIndicator()
     }
     return
@@ -103,6 +104,7 @@ fun BookPlayScreen(
     bookId = bookId,
     sharedTransitionScope = sharedTransitionScope,
     viewState = viewState,
+    modifier = modifier,
     onPlayClick = viewModel::playPause,
     onFastForwardClick = viewModel::fastForward,
     onSkipLongClick = viewModel::onSkipAmountClick,

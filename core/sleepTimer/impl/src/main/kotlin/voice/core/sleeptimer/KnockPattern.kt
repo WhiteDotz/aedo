@@ -25,7 +25,10 @@ internal class KnockPattern(
    * @param level loudness of the frame.
    * @return true when this frame completes the 2–3 knock cluster.
    */
-  fun onFrame(elapsedMs: Long, level: Double): Boolean {
+  fun onFrame(
+    elapsedMs: Long,
+    level: Double,
+  ): Boolean {
     val threshold = maxOf(noiseFloor * NOISE_RATIO, minKnockLevel)
     if (level < threshold) {
       noiseFloor = noiseFloor * (1 - NOISE_ADAPTATION) + level * NOISE_ADAPTATION

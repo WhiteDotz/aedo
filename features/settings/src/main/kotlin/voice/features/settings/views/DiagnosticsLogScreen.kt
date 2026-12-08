@@ -247,7 +247,8 @@ internal fun DiagnosticsLogScreen(
 internal enum class LevelFilter(@StringRes val label: Int) {
   ALL(StringsR.string.diagnostics_filter_all),
   EVENTS(StringsR.string.diagnostics_filter_events),
-  PROBLEMS(StringsR.string.diagnostics_filter_problems);
+  PROBLEMS(StringsR.string.diagnostics_filter_problems),
+  ;
 
   fun matches(severity: String?): Boolean = when (this) {
     ALL -> true

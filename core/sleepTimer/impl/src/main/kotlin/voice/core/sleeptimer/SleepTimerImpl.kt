@@ -221,10 +221,20 @@ class SleepTimerImpl internal constructor(
         val signal = CompletableDeferred<Unit>()
         val detectors = buildList {
           if (preference.shakeEnabled) {
-            add(launch { shakeDetector.detect(); signal.complete(Unit) })
+            add(
+              launch {
+                shakeDetector.detect()
+                signal.complete(Unit)
+              },
+            )
           }
           if (preference.knockEnabled) {
-            add(launch { knockDetector.detect(); signal.complete(Unit) })
+            add(
+              launch {
+                knockDetector.detect()
+                signal.complete(Unit)
+              },
+            )
           }
         }
         signal.await()

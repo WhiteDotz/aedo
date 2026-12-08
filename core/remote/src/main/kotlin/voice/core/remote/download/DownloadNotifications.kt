@@ -1,7 +1,7 @@
 package voice.core.remote.download
 
-import android.app.NotificationChannel
 import android.annotation.SuppressLint
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo

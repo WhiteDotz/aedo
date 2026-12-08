@@ -2,7 +2,6 @@ package voice.core.remote
 
 import android.content.Context
 import dev.zacsweers.metro.Inject
-import kotlin.IgnorableReturnValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -22,6 +21,7 @@ import voice.core.remote.webdav.WebDavCredentials
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import kotlin.IgnorableReturnValue
 
 /**
  * The artwork of books that are still on a server, kept in the app cache so the library shows a cover before the
@@ -187,7 +187,10 @@ public class RemoteCoverCache(
 }
 
 /** `<library>/<file name>` for a loose file, `<library>/<book folder>/<file name>` for a folder book. */
-public fun RemoteBook.audioUrl(source: RemoteSource, file: RemoteFile): okhttp3.HttpUrl {
+public fun RemoteBook.audioUrl(
+  source: RemoteSource,
+  file: RemoteFile,
+): okhttp3.HttpUrl {
   val builder = source.libraryUrl().newBuilder()
   if (relativePath != file.name) builder.addPathSegment(relativePath)
   return builder.addPathSegment(file.name).build()

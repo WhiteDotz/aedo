@@ -33,7 +33,16 @@ class DownloadRemoverTest {
     val dir = File(root.sourceDir("src1"), "A").also { it.mkdirs() }
     File(dir, "01.mp3").writeText("x")
     coEvery { books.get("src1", "A") } returns
-      RemoteBook("src1", "A", "A", listOf(RemoteFile("01.mp3", 1, null)), coverPath = null, state = DownloadState.Downloaded, bookId = null, seenAt = Instant.EPOCH)
+      RemoteBook(
+        "src1",
+        "A",
+        "A",
+        listOf(RemoteFile("01.mp3", 1, null)),
+        coverPath = null,
+        state = DownloadState.Downloaded,
+        bookId = null,
+        seenAt = Instant.EPOCH,
+      )
 
     remover.remove("src1", "A")
 

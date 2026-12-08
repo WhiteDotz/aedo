@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,7 +33,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,13 +88,13 @@ interface ListeningStatsProvider {
 }
 
 @Composable
-fun ListeningStatsScreen() {
+fun ListeningStatsScreen(modifier: Modifier = Modifier) {
   val viewModel = retain { rootGraphAs<ListeningStatsGraph>().listeningStatsViewModel }
   // Null until the first aggregation lands: rendering Empty here would flash "No listening data yet"
   // at a user who has years of it.
   val viewState = viewModel.viewState()
   if (viewState == null) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       CircularProgressIndicator()
     }
     return
@@ -102,6 +102,7 @@ fun ListeningStatsScreen() {
   ListeningStatsScreen(
     viewState = viewState,
     onClose = viewModel::onClose,
+    modifier = modifier,
   )
 }
 
