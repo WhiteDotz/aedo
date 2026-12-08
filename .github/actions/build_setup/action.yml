@@ -1,14 +1,45 @@
 name: "Pre Build"
+inputs:
+  keep-android-emulator:
+    description: "Preserve the preinstalled Android emulator binary and API 33 platform during disk cleanup."
+    required: false
+    default: "false"
+  cache-read-only:
+    description: "Override Gradle cache read-only mode ('true' or 'false'); defaults to read-only outside main."
+    required: false
+    default: ""
 runs:
   using: "composite"
   steps:
+    - name: Free Runner Disk Space
+      shell: bash
+      env:
+        KEEP_ANDROID_EMULATOR: ${{ inputs.keep-android-emulator }}
+      run: ./scripts/ci_free_disk.sh
     - name: Set up JDK
       uses: actions/setup-java@v5
       with:
         distribution: zulu
         java-version: 21
-    - name: Boostrap Gradle Memory
+    - name: Bootstrap Gradle Memory and Cache Retention
       shell: bash
-      run: ./scripts/gradle_bootstrap.sh
+      run: |
+        ./scripts/gradle_bootstrap.sh
+        gradle_user_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+        mkdir -p "$gradle_user_home/init.d"
+        cat <<'EOF' > "$gradle_user_home/init.d/ci-cache-retention.gradle"
+        beforeSettings { settings ->
+          settings.caches {
+            buildCache.setRemoveUnusedEntriesAfterDays(3)
+            createdResources.setRemoveUnusedEntriesAfterDays(3)
+            downloadedResources.setRemoveUnusedEntriesAfterDays(7)
+            releasedWrappers.setRemoveUnusedEntriesAfterDays(7)
+            snapshotWrappers.setRemoveUnusedEntriesAfterDays(1)
+          }
+        }
+        EOF
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v5
+      with:
+        cache-read-only: ${{ inputs.cache-read-only == 'true' || (inputs.cache-read-only == '' && github.ref != 'refs/heads/main') }}
+        cache-cleanup: always
