@@ -86,8 +86,7 @@ internal fun KnockThresholdRow(
     Slider(
       value = thresholdLevel.toFloat(),
       onValueChange = { onThresholdChange(it.roundToInt()) },
-      valueRange = SleepTimerPreference.MIN_KNOCK_THRESHOLD_LEVEL.toFloat()..
-        SleepTimerPreference.MAX_KNOCK_THRESHOLD_LEVEL.toFloat(),
+      valueRange = SleepTimerPreference.MIN_KNOCK_THRESHOLD_LEVEL.toFloat()..SleepTimerPreference.MAX_KNOCK_THRESHOLD_LEVEL.toFloat(),
       steps = SleepTimerPreference.MAX_KNOCK_THRESHOLD_LEVEL -
         SleepTimerPreference.MIN_KNOCK_THRESHOLD_LEVEL - 1,
     )

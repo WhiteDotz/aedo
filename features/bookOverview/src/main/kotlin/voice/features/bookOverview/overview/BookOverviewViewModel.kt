@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -20,8 +21,8 @@ import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import voice.core.common.RetainedViewModel
@@ -94,7 +95,7 @@ class BookOverviewViewModel(
   private var query by mutableStateOf("")
 
   /** Bumped when [RemoteCoverCache.ensureAll] added covers the library had not seen yet. */
-  private var coversRevision by mutableStateOf(0)
+  private var coversRevision by mutableIntStateOf(0)
 
   /** Seeks through the whole book from a 0..1 position on the library's mini player. */
   fun seekToBookFraction(fraction: Float) {

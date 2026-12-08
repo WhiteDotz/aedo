@@ -35,15 +35,15 @@ import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.repo.ChapterNameOverrideRepo
 import voice.core.data.sleeptimer.SleepStop
-import voice.core.data.sleeptimer.SleepTimerStart
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.data.sleeptimer.SleepTimerStart
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.GlobalVolumeGainStore
 import voice.core.data.store.PlaybackToolbarActionsStore
-import voice.core.data.store.SleepStopStore
 import voice.core.data.store.SeekTimeStore
-import voice.core.data.store.SleepTimerStartStore
+import voice.core.data.store.SleepStopStore
 import voice.core.data.store.SleepTimerPreferenceStore
+import voice.core.data.store.SleepTimerStartStore
 import voice.core.foldersync.FolderSync
 import voice.core.foldersync.PendingTakeOver
 import voice.core.logging.api.Logger
@@ -64,8 +64,8 @@ import voice.features.sleepTimer.SleepTimerViewState
 import voice.navigation.Destination
 import voice.navigation.Navigator
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
 @AssistedInject
@@ -279,7 +279,6 @@ class BookPlayViewModel(
       seekSeconds = seekSeconds,
     )
   }
-
 
   fun onCustomizeToolbarClick() {
     _dialogState.value = BookPlayDialogViewState.ToolbarActions

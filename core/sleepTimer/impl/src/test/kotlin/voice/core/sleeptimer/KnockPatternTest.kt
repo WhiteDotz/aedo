@@ -73,7 +73,6 @@ class KnockPatternTest {
     KnockPattern.DEFAULT_MIN_KNOCK_LEVEL shouldBe 900.0.plusOrMinus(60.0)
   }
 
-
   /** Feeds four simulated seconds, 20 ms per frame, with optional knocks. */
   private fun listen(
     thresholdLevel: Int,

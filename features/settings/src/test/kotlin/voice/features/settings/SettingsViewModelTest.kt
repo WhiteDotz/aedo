@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Duration.Companion.seconds
 import org.junit.Test
 import voice.core.common.AppInfoProvider
 import voice.core.common.DispatcherProvider
@@ -32,6 +31,7 @@ import voice.core.scanner.MediaScanTrigger
 import voice.core.sleeptimer.KnockDetector
 import voice.navigation.Destination
 import voice.navigation.Navigator
+import kotlin.time.Duration.Companion.seconds
 
 class SettingsViewModelTest {
 

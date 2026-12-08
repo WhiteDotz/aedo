@@ -13,7 +13,10 @@ import java.nio.charset.StandardCharsets
 /** Random access to a remote file, one byte range at a time. */
 internal fun interface ByteSource {
   /** Up to [length] bytes from [offset], or null when the server won't serve that range. */
-  suspend fun read(offset: Long, length: Int): ByteArray?
+  suspend fun read(
+    offset: Long,
+    length: Int,
+  ): ByteArray?
 }
 
 /**
@@ -79,7 +82,10 @@ internal class Mp4Artwork(private val source: ByteSource) {
   }
 
   /** The payload of the first child of [type]; `meta` is a full box, so its version and flags are dropped. */
-  private fun child(buffer: ByteArray, type: String): ByteArray? {
+  private fun child(
+    buffer: ByteArray,
+    type: String,
+  ): ByteArray? {
     var offset = 0
     while (offset + HEADER_SIZE <= buffer.size) {
       val size = unsignedInt(buffer, offset)
@@ -113,7 +119,12 @@ internal class Mp4Artwork(private val source: ByteSource) {
     return Box(offset, size, headerSize, type)
   }
 
-  private data class Box(val offset: Long, val size: Long, val headerSize: Int, val type: String) {
+  private data class Box(
+    val offset: Long,
+    val size: Long,
+    val headerSize: Int,
+    val type: String,
+  ) {
     val payloadStart: Long get() = offset + headerSize
   }
 
@@ -131,14 +142,18 @@ internal class Mp4Artwork(private val source: ByteSource) {
     const val COVR = "covr"
     const val DATA = "data"
 
-    fun unsignedInt(buffer: ByteArray, offset: Int): Int =
-      ((buffer[offset].toInt() and 0xFF) shl 24) or
-        ((buffer[offset + 1].toInt() and 0xFF) shl 16) or
-        ((buffer[offset + 2].toInt() and 0xFF) shl 8) or
-        (buffer[offset + 3].toInt() and 0xFF)
+    fun unsignedInt(
+      buffer: ByteArray,
+      offset: Int,
+    ): Int = ((buffer[offset].toInt() and 0xFF) shl 24) or
+      ((buffer[offset + 1].toInt() and 0xFF) shl 16) or
+      ((buffer[offset + 2].toInt() and 0xFF) shl 8) or
+      (buffer[offset + 3].toInt() and 0xFF)
 
-    fun unsignedLong(buffer: ByteArray, offset: Int): Long =
-      (unsignedInt(buffer, offset).toLong() shl 32) or unsignedInt(buffer, offset + 4).toLong()
+    fun unsignedLong(
+      buffer: ByteArray,
+      offset: Int,
+    ): Long = (unsignedInt(buffer, offset).toLong() shl 32) or unsignedInt(buffer, offset + 4).toLong()
   }
 }
 
@@ -149,7 +164,10 @@ internal class WebDavByteSource(
   private val credentials: WebDavCredentials?,
 ) : ByteSource {
 
-  override suspend fun read(offset: Long, length: Int): ByteArray? = withContext(Dispatchers.IO) {
+  override suspend fun read(
+    offset: Long,
+    length: Int,
+  ): ByteArray? = withContext(Dispatchers.IO) {
     if (length <= 0) return@withContext ByteArray(0)
     client.getRange(url, credentials, from = offset, to = offset + length - 1).use { response ->
       // a server that ignores the range answers the whole file from byte zero: reading it to reach the end of a

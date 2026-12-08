@@ -6,6 +6,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -25,7 +26,6 @@ internal fun BookPlayView(
   onPlayClick: () -> Unit,
   onRewindClick: () -> Unit,
   onFastForwardClick: () -> Unit,
-  onSkipLongClick: () -> Unit = {},
   onSeek: (Duration) -> Unit,
   onSleepTimerClick: () -> Unit,
   onBookmarkClick: () -> Unit,
@@ -40,10 +40,13 @@ internal fun BookPlayView(
   onSkipToPrevious: () -> Unit,
   onCloseClick: () -> Unit,
   onCurrentChapterClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  onSkipLongClick: () -> Unit = {},
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
   onEditChapterNamesClick: (() -> Unit)? = null,
 ) {
   Scaffold(
+    modifier = modifier,
     snackbarHost = {
       SnackbarHost(hostState = snackbarHostState)
     },

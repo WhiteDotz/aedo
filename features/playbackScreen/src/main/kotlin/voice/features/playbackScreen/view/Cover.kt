@@ -29,9 +29,9 @@ internal fun Cover(
     modifier = Modifier
       .fillMaxSize()
       .sharedBookCover(bookId, sharedTransitionScope)
+      .clip(RoundedCornerShape(20.dp))
       // A single tap toggles playback; double tap stays free for the system zoom gesture.
-      .clickable(onClickLabel = stringResource(id = StringsR.string.play_pause)) { onClick() }
-      .clip(RoundedCornerShape(20.dp)),
+      .clickable(onClickLabel = stringResource(id = StringsR.string.play_pause)) { onClick() },
     contentScale = ContentScale.Crop,
     model = cover?.file,
     placeholder = painterResource(id = UiR.drawable.album_art),
