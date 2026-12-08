@@ -104,4 +104,42 @@ class RemoteLibraryRefresherTest {
 
     coVerify { books.setState("src1", book.relativePath, DownloadState.NotDownloaded, null) }
   }
+
+  @Test
+  fun `refreshAll returns NoSources without crawling when none are configured`() = runTest {
+    coEvery { sources.all() } returns emptyList()
+
+    refresher.refreshAll() shouldBe RefreshAllResult.NoSources
+
+    coVerify(exactly = 0) { crawler.crawl(any(), any()) }
+  }
+
+  @Test
+  fun `refreshAll refreshes every configured source and sums book counts`() = runTest {
+    val second = source.copy(id = "src2", label = "nas")
+    val bookA = RemoteBook(
+      sourceId = "src1",
+      relativePath = "A",
+      displayName = "A",
+      files = listOf(RemoteFile("A.m4b", 1, null)),
+      coverPath = null,
+      seenAt = now,
+    )
+    val bookB = bookA.copy(sourceId = "src2", relativePath = "B", displayName = "B")
+    coEvery { sources.all() } returns listOf(source, second)
+    coEvery { sources.get("src2") } returns second
+    coEvery { credentials.get("src2") } returns WebDavCredentials("casa", "pw")
+    coEvery { crawler.crawl(source, any()) } returns listOf(bookA)
+    coEvery { crawler.crawl(second, any()) } returns listOf(bookB, bookB.copy(relativePath = "C", displayName = "C"))
+
+    refresher.refreshAll() shouldBe RefreshAllResult.Ok(books = 3)
+  }
+
+  @Test
+  fun `refreshAll reports error when any source fails`() = runTest {
+    coEvery { sources.all() } returns listOf(source)
+    coEvery { crawler.crawl(source, any()) } throws WebDavException(401, "PROPFIND")
+
+    refresher.refreshAll() shouldBe RefreshAllResult.Error(RefreshResult.Unauthorized)
+  }
 }

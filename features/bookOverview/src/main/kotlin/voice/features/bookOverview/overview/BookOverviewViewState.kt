@@ -20,6 +20,8 @@ data class BookOverviewViewState(
   val showFolderPickerIcon: Boolean,
   val booksPerRow: Int = 2,
   val organisation: LibraryOrganisation? = null,
+  val hasRemoteSources: Boolean = false,
+  val isRefreshingRemote: Boolean = false,
 ) {
 
   companion object {

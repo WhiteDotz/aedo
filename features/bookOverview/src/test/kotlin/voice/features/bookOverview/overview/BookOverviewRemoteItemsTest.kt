@@ -29,15 +29,20 @@ import voice.core.data.LibraryOrganisation
 import voice.core.data.remote.DownloadState
 import voice.core.data.remote.RemoteBook
 import voice.core.data.remote.RemoteFile
+import voice.core.data.remote.RemoteSource
 import voice.core.data.repo.BookContentRepo
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.ListeningSessionRepo
 import voice.core.data.repo.RemoteBookRepo
+import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.playback.PlayerController
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.remote.RefreshAllResult
+import voice.core.remote.RefreshResult
 import voice.core.remote.RemoteCoverCache
+import voice.core.remote.RemoteLibraryRefresher
 import voice.core.remote.download.DownloadProgressObserver
 import voice.core.remote.download.DownloadScheduler
 import voice.core.scanner.DeviceHasStoragePermissionBug
@@ -60,6 +65,20 @@ class BookOverviewRemoteItemsTest {
   )
   private val remoteB = remoteA.copy(relativePath = "B", displayName = "B", state = DownloadState.Downloaded, bookId = localBook.id)
   private val remoteBooks = MutableStateFlow(listOf(remoteA, remoteB))
+  private val remoteSources = MutableStateFlow(
+    listOf(
+      RemoteSource(
+        id = "src1",
+        label = "hp",
+        baseUrl = "http://hp:5010/",
+        username = "casa",
+        addedAt = Instant.EPOCH,
+      ),
+    ),
+  )
+  private val refresher = mockk<RemoteLibraryRefresher> {
+    coEvery { refreshAll() } returns RefreshAllResult.Ok(books = 2)
+  }
   private val scheduler = mockk<DownloadScheduler>(relaxUnitFun = true)
   private val navigator = mockk<Navigator>()
 
@@ -90,6 +109,10 @@ class BookOverviewRemoteItemsTest {
       every { flow() } returns remoteBooks
       coEvery { get("src1", remoteA.relativePath) } returns remoteA
     },
+    remoteSourceRepo = mockk<RemoteSourceRepo> {
+      every { flow() } returns remoteSources
+    },
+    remoteLibraryRefresher = refresher,
     downloadScheduler = scheduler,
     downloadProgress = mockk<DownloadProgressObserver> { every { flow() } returns flowOf(emptyMap()) },
     coverCache = mockk<RemoteCoverCache> { every { fileFor(any()) } returns null },
@@ -131,6 +154,63 @@ class BookOverviewRemoteItemsTest {
     id.isRemoteItem() shouldBe true
     id.remoteItemKey() shouldBe ("src1" to "El túnel [B0DNNQXDDM]")
     BookId(localBook.id.value).isRemoteItem() shouldBe false
+  }
+
+  @Test
+  fun `hasRemoteSources reflects whether any remote source is configured`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    remoteSources.value = emptyList()
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) { viewModel().state() }.test {
+      var state = awaitItem()
+      while (state == BookOverviewViewState.Loading) state = awaitItem()
+      state.hasRemoteSources shouldBe false
+
+      remoteSources.value = listOf(
+        RemoteSource(id = "src1", label = "hp", baseUrl = "http://hp:5010/", username = "casa", addedAt = Instant.EPOCH),
+      )
+      awaitItem().hasRemoteSources shouldBe true
+      cancelAndIgnoreRemainingEvents()
+    }
+  }
+
+  @Test
+  fun `refreshRemoteSources uses RemoteLibraryRefresher and emits book count notice`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    val viewModel = viewModel()
+    viewModel.remoteRefreshNotices.test {
+      viewModel.refreshRemoteSources()
+      advanceUntilIdle()
+
+      coVerify(exactly = 1) { refresher.refreshAll() }
+      awaitItem() shouldBe RefreshAllResult.Ok(books = 2)
+    }
+  }
+
+  @Test
+  fun `refreshRemoteSources emits no notice when no remote sources are configured`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    coEvery { refresher.refreshAll() } returns RefreshAllResult.NoSources
+    val viewModel = viewModel()
+    viewModel.remoteRefreshNotices.test {
+      viewModel.refreshRemoteSources()
+      advanceUntilIdle()
+
+      expectNoEvents()
+    }
+  }
+
+  @Test
+  fun `refreshRemoteSources reports failure and stops refreshing`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    val failure = RefreshAllResult.Error(RefreshResult.Unreachable("timeout"))
+    coEvery { refresher.refreshAll() } returns failure
+    val viewModel = viewModel()
+    viewModel.remoteRefreshNotices.test {
+      viewModel.refreshRemoteSources()
+      advanceUntilIdle()
+
+      awaitItem() shouldBe failure
+    }
   }
 }
 

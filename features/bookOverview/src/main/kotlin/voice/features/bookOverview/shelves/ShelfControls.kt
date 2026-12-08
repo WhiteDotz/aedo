@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -24,8 +25,10 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -76,6 +79,9 @@ internal fun ShelfLibraryBar(
   onSettings: () -> Unit,
   onImport: () -> Unit,
   onAddToSeries: () -> Unit,
+  showRefresh: Boolean = false,
+  isRefreshing: Boolean = false,
+  onRefresh: () -> Unit = {},
 ) {
   var menu by remember { mutableStateOf(false) }
   Column {
@@ -119,6 +125,21 @@ internal fun ShelfLibraryBar(
         } else if (model.organising) {
           TextButton(onClick = model::finishOrganising) { Text(stringResource(StringsR.string.series_done_adding)) }
         } else {
+          if (showRefresh) {
+            IconButton(
+              enabled = !isRefreshing,
+              onClick = onRefresh,
+            ) {
+              if (isRefreshing) {
+                CircularProgressIndicator(
+                  modifier = Modifier.size(20.dp),
+                  strokeWidth = 2.dp,
+                )
+              } else {
+                Icon(Icons.Outlined.Refresh, stringResource(StringsR.string.remote_refresh))
+              }
+            }
+          }
           IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, stringResource(StringsR.string.library_search)) }
           IconButton(onClick = { model.dialog = ShelfDialog.Filter }) {
             Icon(

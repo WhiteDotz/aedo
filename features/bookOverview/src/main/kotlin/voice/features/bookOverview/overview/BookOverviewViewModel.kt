@@ -20,7 +20,10 @@ import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -37,6 +40,7 @@ import voice.core.data.repo.BookRepository
 import voice.core.data.repo.LibraryOrganisationRepo
 import voice.core.data.repo.ListeningSessionRepo
 import voice.core.data.repo.RemoteBookRepo
+import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
 import voice.core.data.store.BooksPerRowStore
 import voice.core.data.store.CurrentBookStore
@@ -48,7 +52,10 @@ import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
 import voice.core.playback.overlay
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.remote.RefreshAllResult
+import voice.core.remote.RefreshResult
 import voice.core.remote.RemoteCoverCache
+import voice.core.remote.RemoteLibraryRefresher
 import voice.core.remote.download.DownloadProgressObserver
 import voice.core.remote.download.DownloadScheduler
 import voice.core.scanner.DeviceHasStoragePermissionBug
@@ -87,15 +94,43 @@ class BookOverviewViewModel(
   private val experimentalPlaybackPersistenceFeatureFlag: FeatureFlag<Boolean>,
   private val organisationRepo: LibraryOrganisationRepo,
   private val remoteBookRepo: RemoteBookRepo,
+  private val remoteSourceRepo: RemoteSourceRepo,
+  private val remoteLibraryRefresher: RemoteLibraryRefresher,
   private val downloadScheduler: DownloadScheduler,
   private val downloadProgress: DownloadProgressObserver,
   private val coverCache: RemoteCoverCache,
 ) : RetainedViewModel() {
   private var searchActive by mutableStateOf(false)
   private var query by mutableStateOf("")
+  private var isRefreshingRemote by mutableStateOf(false)
+  private val _remoteRefreshNotices = MutableSharedFlow<RefreshAllResult>(extraBufferCapacity = 1)
+  internal val remoteRefreshNotices: Flow<RefreshAllResult> get() = _remoteRefreshNotices
 
   /** Bumped when [RemoteCoverCache.ensureAll] added covers the library had not seen yet. */
   private var coversRevision by mutableIntStateOf(0)
+
+  /** Refreshes all configured remote sources via [RemoteLibraryRefresher.refreshAll]. */
+  fun refreshRemoteSources() {
+    if (isRefreshingRemote) return
+    isRefreshingRemote = true
+    scope.launch {
+      try {
+        val result = try {
+          remoteLibraryRefresher.refreshAll()
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          RefreshAllResult.Error(RefreshResult.Unreachable(e.message ?: e.javaClass.simpleName))
+        }
+        if (result !is RefreshAllResult.NoSources) {
+          coversRevision++
+          _remoteRefreshNotices.tryEmit(result)
+        }
+      } finally {
+        isRefreshingRemote = false
+      }
+    }
+  }
 
   /** Seeks through the whole book from a 0..1 position on the library's mini player. */
   fun seekToBookFraction(fraction: Float) {
@@ -151,6 +186,7 @@ class BookOverviewViewModel(
     val booksPerRow = remember { booksPerRowStore.data }.collectAsState(initial = null).value?.coerceIn(2, 3)
     val organisation = remember { organisationRepo.flow() }.collectAsState(initial = null).value
     val remoteBooks = remember { remoteBookRepo.flow() }.collectAsState(initial = emptyList()).value
+    val remoteSources = remember { remoteSourceRepo.flow() }.collectAsState(initial = emptyList()).value
     val progress = remember { downloadProgress.flow() }.collectAsState(initial = emptyMap()).value
     // The artwork cached for a book that is still on a server; the existence check is I/O, so never in composition.
     val remoteCovers by produceState(initialValue = emptyMap<Pair<String, String>, File>(), remoteBooks, coversRevision) {
@@ -235,6 +271,8 @@ class BookOverviewViewModel(
       searchViewState = bookSearchViewState,
       showStoragePermissionBugCard = hasStoragePermissionBug,
       showFolderPickerIcon = !folderPickerInSettingsFeatureFlag.get(),
+      hasRemoteSources = remoteSources.isNotEmpty(),
+      isRefreshingRemote = isRefreshingRemote,
     )
   }
 
