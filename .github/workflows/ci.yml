@@ -58,3 +58,11 @@ jobs:
           report_paths: '**/test-results/**/TEST-*.xml'
           check_name: "Unit Tests"
           annotate_only: true
+      - name: Upload libreDebug APK
+        uses: actions/upload-artifact@v6
+        if: success()
+        with:
+          name: aedo-libre-debug-apk
+          path: app/build/outputs/apk/libre/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
