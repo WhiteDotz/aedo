@@ -147,6 +147,47 @@ class RemoteCoverCacheTest {
   }
 
   @Test
+  fun `art carried inside an mp3 id3v2 apic tag is read with byte ranges instead of a download`() = runTest {
+    served = javaClass.classLoader!!.getResourceAsStream("sample_with_cover.mp3")!!.use { it.readBytes() }
+    val mp3Book = book.copy(
+      coverPath = null,
+      coverVersion = null,
+      files = listOf(RemoteFile("01.mp3", served.size.toLong(), 1_700_000_000_000)),
+    )
+
+    cache.fetch(source, mp3Book, null)
+
+    val cached = cache.fileFor(mp3Book)
+    cached.shouldNotBe(null)
+    cached!!.name.endsWith(".jpg") shouldBe true
+    cached.readBytes().take(2) shouldBe listOf(0xFF.toByte(), 0xD8.toByte())
+    requests.map { it.headers["Range"] }.shouldContain("bytes=0-9")
+    requests.none { it.headers["Range"] == "bytes=0-" + (served.size - 1) } shouldBe true
+  }
+
+  @Test
+  fun `replacing an mp3 with embedded cover creates a new cached version and prunes the old one`() = runTest {
+    served = javaClass.classLoader!!.getResourceAsStream("sample_with_cover.mp3")!!.use { it.readBytes() }
+    val first = book.copy(
+      coverPath = null,
+      coverVersion = null,
+      files = listOf(RemoteFile("01.mp3", served.size.toLong(), 1_700_000_000_000)),
+    )
+    cache.fetch(source, first, null)
+    val old = cache.fileFor(first)!!
+
+    val updated = first.copy(
+      files = listOf(RemoteFile("01.mp3", served.size.toLong(), 1_800_000_000_000)),
+    )
+    cache.fetch(source, updated, null)
+    cache.prune("src1", listOf(updated))
+
+    val fresh = cache.fileFor(updated)!!
+    fresh.name shouldNotBe old.name
+    old.exists() shouldBe false
+  }
+
+  @Test
   fun `a book without a sibling image and without embedded art has no cover`() = runTest {
     served = m4b(artwork = null)
     val inContainer = book.copy(

@@ -14,6 +14,7 @@ import voice.core.data.remote.RemoteSource
 import voice.core.data.repo.RemoteBookRepo
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.logging.api.Logger
+import voice.core.remote.artwork.Id3Artwork
 import voice.core.remote.artwork.Mp4Artwork
 import voice.core.remote.artwork.WebDavByteSource
 import voice.core.remote.webdav.WebDavClient
@@ -25,8 +26,8 @@ import kotlin.IgnorableReturnValue
 
 /**
  * The artwork of books that are still on a server, kept in the app cache so the library shows a cover before the
- * audio is downloaded. Two places are tried, in this order: a sibling image inside the book's folder, and the art
- * the MP4 container carries in its own metadata. A book with neither falls back to the default figure.
+ * audio is downloaded. Three places are tried: a sibling image inside the book's folder, and the embedded art
+ * carried in the audio container (MP4 `covr` or ID3v2 `APIC`/`PIC`). A book with none falls back to the default figure.
  *
  * The file name carries the version of whatever supplied the image ([RemoteBook.coverVersion] for a sibling file,
  * the audio's size and timestamp for embedded art): artwork replaced on the server gets a new name, so the image
@@ -135,7 +136,12 @@ public class RemoteCoverCache(
     credentials: WebDavCredentials?,
   ): ByteArray? {
     val audio = book.files.firstOrNull() ?: return null
-    return Mp4Artwork(WebDavByteSource(client, book.audioUrl(source, audio), credentials)).cover()
+    val byteSource = WebDavByteSource(client, book.audioUrl(source, audio), credentials)
+    return if (audio.name.endsWith(".mp3", ignoreCase = true)) {
+      Id3Artwork(byteSource).cover() ?: Mp4Artwork(byteSource).cover()
+    } else {
+      Mp4Artwork(byteSource).cover() ?: Id3Artwork(byteSource).cover()
+    }
   }
 
   private fun RemoteBook.coverBaseName(): String? {

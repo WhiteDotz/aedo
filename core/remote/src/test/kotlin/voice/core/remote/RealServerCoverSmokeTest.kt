@@ -39,17 +39,33 @@ class RealServerCoverSmokeTest {
   private val password: String? = System.getenv("AEO_DAV_PASSWORD")
   private val bookName: String? = System.getenv("AEO_DAV_BOOK")
   private val audioName: String? = System.getenv("AEO_DAV_AUDIO")
+  private val mp3BookName: String? = System.getenv("AEO_DAV_MP3_BOOK")
+  private val mp3AudioName: String? = System.getenv("AEO_DAV_MP3_AUDIO")
 
   private val sources = mockk<RemoteSourceRepo>()
   private val books = mockk<RemoteBookRepo>()
 
   @Before
   fun skipWithoutServer() {
-    assumeTrue(baseUrl != null && user != null && password != null && bookName != null && audioName != null)
+    assumeTrue(baseUrl != null && user != null && password != null)
   }
 
   @Test
   fun `the cover of a server book comes out of its audio over ranges`() = runTest {
+    assumeTrue(bookName != null && audioName != null)
+    assertCoverExtractedFromAudio(bookName!!, audioName!!)
+  }
+
+  @Test
+  fun `the cover of a server mp3 comes out of its id3v2 apic tag over ranges`() = runTest {
+    assumeTrue(mp3BookName != null && mp3AudioName != null)
+    assertCoverExtractedFromAudio(mp3BookName!!, mp3AudioName!!)
+  }
+
+  private suspend fun assertCoverExtractedFromAudio(
+    folder: String,
+    audio: String,
+  ) {
     val source = RemoteSource(
       id = "real",
       label = "real",
@@ -59,9 +75,9 @@ class RealServerCoverSmokeTest {
     )
     val book = RemoteBook(
       sourceId = source.id,
-      relativePath = bookName!!,
-      displayName = bookName,
-      files = listOf(RemoteFile(audioName!!, 0, null)),
+      relativePath = folder,
+      displayName = folder,
+      files = listOf(RemoteFile(audio, 0, null)),
       coverPath = null,
       seenAt = Instant.EPOCH,
     )
