@@ -198,6 +198,7 @@
   <string name="remote_profile_none">Sin perfil elegido</string>
   <string name="remote_sync_now">Sincronizar ahora</string>
   <string name="remote_refresh">Actualizar biblioteca</string>
+  <string name="remote_refreshing">Actualizando…</string>
   <string name="remote_delete">Quitar servidor</string>
   <string name="remote_last_sync">Última sync %1$s</string>
   <string name="remote_sync_pending">Pendiente: %1$s</string>
@@ -209,9 +210,9 @@
   <string name="remote_import">Importar</string>
   <string name="remote_import_queued">Importación en cola; aparece en la biblioteca al terminar</string>
   <plurals name="remote_refresh_result_ok">
-    <item quantity="one">%1$d libro en el servidor</item>
-    <item quantity="many">%1$d libros en el servidor</item>
-    <item quantity="other">%1$d libros en el servidor</item>
+    <item quantity="one">Actualizado: %1$d libro</item>
+    <item quantity="many">Actualizado: %1$d libros</item>
+    <item quantity="other">Actualizado: %1$d libros</item>
   </plurals>
   <string name="settings_remote_sources">Servidores y descargas</string>
   <string name="settings_remote_sources_summary">Servidores WebDAV, descargas, estado de la sincronización</string>

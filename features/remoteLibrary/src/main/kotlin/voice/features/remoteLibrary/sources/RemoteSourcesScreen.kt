@@ -3,8 +3,8 @@ package voice.features.remoteLibrary.sources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -52,12 +54,28 @@ fun RemoteSourcesScreen() {
   val viewModel = retain { rootGraphAs<RemoteLibraryGraph>().remoteSourcesViewModel }
   val state = viewModel.viewState()
   val snackbar = remember { SnackbarHostState() }
-  val queued = stringResource(StringsR.string.remote_import_queued)
-  LaunchedEffect(state.message) {
-    if (state.message != null) {
-      snackbar.showSnackbar(queued)
-      viewModel.messageShown()
+  val resources = LocalResources.current
+  LaunchedEffect(state.notice) {
+    val notice = state.notice ?: return@LaunchedEffect
+    val message = when (notice) {
+      is RemoteSourcesNotice.ImportQueued -> resources.getString(StringsR.string.remote_import_queued)
+      is RemoteSourcesNotice.Refreshed -> resources.getQuantityString(
+        StringsR.plurals.remote_refresh_result_ok,
+        notice.books,
+        notice.books,
+      )
+      is RemoteSourcesNotice.RefreshFailed -> when (val result = notice.result) {
+        RefreshResult.Unauthorized -> resources.getString(StringsR.string.remote_probe_unauthorized)
+        is RefreshResult.Unreachable -> resources.getString(StringsR.string.remote_probe_unreachable, result.message)
+        is RefreshResult.Ok -> resources.getQuantityString(
+          StringsR.plurals.remote_refresh_result_ok,
+          result.books,
+          result.books,
+        )
+      }
     }
+    snackbar.showSnackbar(message)
+    viewModel.noticeShown()
   }
   var pasteUrl by remember { mutableStateOf(false) }
   if (pasteUrl) {
@@ -162,6 +180,7 @@ internal fun RemoteSourcesScreen(
         }
       }
       items(state.items, key = { it.source.id }) { item ->
+        val isRefreshing = item.refreshState is SourceRefreshState.Refreshing
         ListItem(
           leadingContent = { Icon(Icons.Outlined.Cloud, contentDescription = null) },
           headlineContent = { Text(item.source.label) },
@@ -169,14 +188,34 @@ internal fun RemoteSourcesScreen(
             Column {
               Text(item.source.baseUrl, style = MaterialTheme.typography.bodySmall)
               Text(item.statusText(), style = MaterialTheme.typography.bodySmall)
-              item.lastRefresh?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall) }
+              item.refreshState.text()?.let { message ->
+                Text(
+                  text = message,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = if (item.refreshState is SourceRefreshState.Error) {
+                    MaterialTheme.colorScheme.error
+                  } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                  },
+                )
+              }
             }
           },
           trailingContent = {
             Row {
-              IconButton(onClick = {
-                onRefresh(item.source.id)
-              }) { Icon(Icons.Outlined.Refresh, contentDescription = stringResource(StringsR.string.remote_refresh)) }
+              IconButton(
+                enabled = !isRefreshing,
+                onClick = { onRefresh(item.source.id) },
+              ) {
+                if (isRefreshing) {
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                  )
+                } else {
+                  Icon(Icons.Outlined.Refresh, contentDescription = stringResource(StringsR.string.remote_refresh))
+                }
+              }
               IconButton(onClick = {
                 onDelete(item.source.id)
               }) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(StringsR.string.remote_delete)) }
@@ -198,8 +237,13 @@ private fun RemoteSourceItem.statusText(): String {
 }
 
 @Composable
-private fun RefreshResult.text(): String = when (this) {
-  is RefreshResult.Ok -> pluralStringResource(StringsR.plurals.remote_refresh_result_ok, books, books)
-  RefreshResult.Unauthorized -> stringResource(StringsR.string.remote_probe_unauthorized)
-  is RefreshResult.Unreachable -> stringResource(StringsR.string.remote_probe_unreachable, message)
+private fun SourceRefreshState.text(): String? = when (this) {
+  SourceRefreshState.Idle -> null
+  SourceRefreshState.Refreshing -> stringResource(StringsR.string.remote_refreshing)
+  is SourceRefreshState.Done -> pluralStringResource(StringsR.plurals.remote_refresh_result_ok, books, books)
+  is SourceRefreshState.Error -> when (result) {
+    RefreshResult.Unauthorized -> stringResource(StringsR.string.remote_probe_unauthorized)
+    is RefreshResult.Unreachable -> stringResource(StringsR.string.remote_probe_unreachable, result.message)
+    is RefreshResult.Ok -> pluralStringResource(StringsR.plurals.remote_refresh_result_ok, result.books, result.books)
+  }
 }

@@ -6,7 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.datastore.core.DataStore
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,17 +31,35 @@ import voice.navigation.Destination
 import voice.navigation.Navigator
 import voice.navigation.Origin
 
+sealed interface SourceRefreshState {
+  data object Idle : SourceRefreshState
+
+  data object Refreshing : SourceRefreshState
+
+  data class Done(val books: Int) : SourceRefreshState
+
+  data class Error(val result: RefreshResult) : SourceRefreshState
+}
+
+sealed interface RemoteSourcesNotice {
+  data class ImportQueued(val url: String) : RemoteSourcesNotice
+
+  data class Refreshed(val books: Int) : RemoteSourcesNotice
+
+  data class RefreshFailed(val result: RefreshResult) : RemoteSourcesNotice
+}
+
 data class RemoteSourceItem(
   val source: RemoteSource,
   val status: SyncStatus?,
-  val lastRefresh: RefreshResult?,
+  val refreshState: SourceRefreshState = SourceRefreshState.Idle,
 )
 
 data class RemoteSourcesViewState(
   val items: List<RemoteSourceItem> = emptyList(),
   val profile: String? = null,
   val onlyUnmetered: Boolean = true,
-  val message: String? = null,
+  val notice: RemoteSourcesNotice? = null,
 )
 
 @Inject
@@ -56,8 +77,11 @@ class RemoteSourcesViewModel(
   dispatcherProvider: DispatcherProvider,
 ) : RetainedViewModel(MainScope(dispatcherProvider)) {
 
-  private val refreshResults = MutableStateFlow<Map<String, RefreshResult>>(emptyMap())
-  private val message = MutableStateFlow<String?>(null)
+  private val _refreshStates = MutableStateFlow<Map<String, SourceRefreshState>>(emptyMap())
+  val refreshStates: StateFlow<Map<String, SourceRefreshState>> = _refreshStates.asStateFlow()
+
+  private val _notice = MutableStateFlow<RemoteSourcesNotice?>(null)
+  val notice: StateFlow<RemoteSourcesNotice?> = _notice.asStateFlow()
 
   @Composable
   fun viewState(): RemoteSourcesViewState {
@@ -67,14 +91,14 @@ class RemoteSourcesViewModel(
         folderSync.status,
         profileStore.data,
         onlyUnmeteredStore.data,
-        refreshResults,
+        _refreshStates,
       ) { sources, status, profile, onlyUnmetered, refreshed ->
         RemoteSourcesViewState(
           items = sources.map { source ->
             RemoteSourceItem(
               source = source,
               status = profile?.let { status[SyncScope.Remote(source.id, it)] },
-              lastRefresh = refreshed[source.id],
+              refreshState = refreshed[source.id] ?: SourceRefreshState.Idle,
             )
           },
           profile = profile,
@@ -82,12 +106,36 @@ class RemoteSourcesViewModel(
         )
       }
     }.collectAsState(initial = RemoteSourcesViewState())
-    val shown by message.collectAsState()
-    return state.copy(message = shown)
+    val shown by _notice.collectAsState()
+    return state.copy(notice = shown)
   }
 
   fun refresh(sourceId: String) {
-    scope.launch { refreshResults.update { it + (sourceId to refresher.refresh(sourceId)) } }
+    if (_refreshStates.value[sourceId] is SourceRefreshState.Refreshing) return
+    _refreshStates.update { it + (sourceId to SourceRefreshState.Refreshing) }
+    scope.launch {
+      val outcome = try {
+        refresher.refresh(sourceId)
+      } catch (e: CancellationException) {
+        _refreshStates.update { it - sourceId }
+        throw e
+      } catch (e: Exception) {
+        RefreshResult.Unreachable(e.message ?: e.javaClass.simpleName)
+      }
+      val nextState = when (outcome) {
+        is RefreshResult.Ok -> SourceRefreshState.Done(outcome.books)
+        RefreshResult.Unauthorized,
+        is RefreshResult.Unreachable,
+        -> SourceRefreshState.Error(outcome)
+      }
+      _refreshStates.update { it + (sourceId to nextState) }
+      _notice.value = when (outcome) {
+        is RefreshResult.Ok -> RemoteSourcesNotice.Refreshed(outcome.books)
+        RefreshResult.Unauthorized,
+        is RefreshResult.Unreachable,
+        -> RemoteSourcesNotice.RefreshFailed(outcome)
+      }
+    }
   }
 
   fun syncNow() = folderSync.requestSync()
@@ -105,13 +153,14 @@ class RemoteSourcesViewModel(
 
   fun importUrl(url: String) {
     scope.launch {
-      scheduler.enqueueUrl(url.trim())
-      message.value = url.trim()
+      val trimmed = url.trim()
+      scheduler.enqueueUrl(trimmed)
+      _notice.value = RemoteSourcesNotice.ImportQueued(trimmed)
     }
   }
 
-  fun messageShown() {
-    message.value = null
+  fun noticeShown() {
+    _notice.value = null
   }
 
   fun addServer() = navigator.goTo(Destination.AddRemoteSource(Origin.Default))
