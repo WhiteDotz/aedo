@@ -10,13 +10,9 @@ sealed interface SleepTimerViewState {
 
   /** Timer is running: offer only extend and cancel actions. */
   sealed interface Running : SleepTimerViewState {
-    data class WithDuration(
-      val remainingMinutes: Int,
-    ) : Running
+    data class WithDuration(val remainingMinutes: Int) : Running
 
-    data class WithEndOfChapter(
-      val chaptersRemaining: Int,
-    ) : Running
+    data class WithEndOfChapter(val chaptersRemaining: Int) : Running
   }
 }
 
@@ -32,9 +28,7 @@ sealed interface SleepTimerSheetContent {
     val extendMinutes: List<Int>,
   ) : SleepTimerSheetContent
 
-  data class RunningChapters(
-    val chaptersRemaining: Int,
-  ) : SleepTimerSheetContent
+  data class RunningChapters(val chaptersRemaining: Int) : SleepTimerSheetContent
 }
 
 fun SleepTimerViewState.toSheetContent(): SleepTimerSheetContent = when (this) {
