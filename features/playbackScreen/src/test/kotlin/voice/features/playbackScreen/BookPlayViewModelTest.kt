@@ -733,6 +733,7 @@ class BookPlayViewModelTest {
     val stopAt = clock.millis() + 15 * 60_000L
     stopStore.updateData {
       SleepStop(
+        runId = 1L,
         bookId = book.id.value,
         chapterId = book.chapters[0].id.value,
         floorPositionMs = 5_000L,
