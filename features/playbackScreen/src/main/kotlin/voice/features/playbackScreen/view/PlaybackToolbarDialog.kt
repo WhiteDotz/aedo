@@ -29,6 +29,7 @@ internal fun PlaybackToolbarDialog(
   pinnedActions: Set<PlaybackToolbarAction>,
   onActionToggle: (PlaybackToolbarAction, Boolean) -> Unit,
   onDismiss: () -> Unit,
+  characterListEnabled: Boolean = true,
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -45,8 +46,11 @@ internal fun PlaybackToolbarDialog(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(bottom = 8.dp),
         )
-        val atCapacity = pinnedActions.size >= PlaybackToolbarAction.MAX_PINNED
-        PlaybackToolbarAction.entries.forEach { action ->
+        val visibleActions = PlaybackToolbarAction.entries.filter { action ->
+          action != PlaybackToolbarAction.CHARACTER_LIST || characterListEnabled
+        }
+        val atCapacity = pinnedActions.count { it in visibleActions } >= PlaybackToolbarAction.MAX_PINNED
+        visibleActions.forEach { action ->
           val checked = action in pinnedActions
           val enabled = checked || !atCapacity
           Row(

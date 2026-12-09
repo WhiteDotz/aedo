@@ -34,6 +34,7 @@ class SettingsSnapshotterTest {
     val mediaDoubleClick = MemoryDataStore(MediaButtonClickAction.NONE)
     val mediaTripleClick = MemoryDataStore(MediaButtonClickAction.NONE)
     val playbackToolbarActions = MemoryDataStore(PlaybackToolbarAction.DEFAULT)
+    val showCharacterList = MemoryDataStore(false)
     val globalVolumeGain = MemoryDataStore<Float?>(null)
     val experimentalPersistence = MemoryDataStore(false)
     val ignoreFileTags = MemoryDataStore(false)
@@ -50,6 +51,7 @@ class SettingsSnapshotterTest {
       mediaDoubleClick = mediaDoubleClick,
       mediaTripleClick = mediaTripleClick,
       playbackToolbarActions = playbackToolbarActions,
+      showCharacterList = showCharacterList,
       globalVolumeGain = globalVolumeGain,
       experimentalPersistence = experimentalPersistence,
       ignoreFileTags = ignoreFileTags,
@@ -68,6 +70,7 @@ class SettingsSnapshotterTest {
     source.mediaDoubleClick.updateData { MediaButtonClickAction.QUICK_BOOKMARK }
     source.ignoreFileTags.updateData { true }
     source.playbackToolbarActions.updateData { setOf(PlaybackToolbarAction.LISTENING_LOG) }
+    source.showCharacterList.updateData { true }
     source.globalVolumeGain.updateData { 6F }
 
     val captured = source.snapshotter().capture()
@@ -82,6 +85,7 @@ class SettingsSnapshotterTest {
     target.mediaDoubleClick.data.first() shouldBe MediaButtonClickAction.QUICK_BOOKMARK
     target.ignoreFileTags.data.first() shouldBe true
     target.playbackToolbarActions.data.first() shouldBe setOf(PlaybackToolbarAction.LISTENING_LOG)
+    target.showCharacterList.data.first() shouldBe true
     target.globalVolumeGain.data.first() shouldBe 6F
     // Untouched settings keep their defaults.
     target.autoRewind.data.first() shouldBe 2

@@ -313,6 +313,16 @@ public interface StoreModule {
 
   @Provides
   @SingleIn(AppScope::class)
+  @ShowCharacterListStore
+  private fun showCharacterListStore(factory: VoiceDataStoreFactory): DataStore<Boolean> {
+    return factory.boolean(
+      fileName = "showCharacterList",
+      defaultValue = false,
+    )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
   @LockscreenSliderModeStore
   private fun lockscreenSliderModeStore(factory: VoiceDataStoreFactory): DataStore<LockscreenSliderMode> {
     return factory.create(

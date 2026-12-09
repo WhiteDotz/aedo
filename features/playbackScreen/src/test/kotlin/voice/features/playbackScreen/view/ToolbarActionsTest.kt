@@ -37,4 +37,15 @@ class ToolbarActionsTest {
     pinned shouldContainExactly listOf(BOOKMARKS, CHARACTER_LIST, PLAYBACK_SPEED, CHAPTER_FIX)
     overflow shouldContainExactly listOf(LISTENING_LOG)
   }
+
+  @Test
+  fun `character list is hidden from both toolbar and overflow when disabled in settings`() {
+    val (pinned, overflow) = partitionToolbarActions(
+      pinnedActions = PlaybackToolbarAction.DEFAULT,
+      chapterFixAvailable = true,
+      characterListEnabled = false,
+    )
+    pinned shouldContainExactly listOf(BOOKMARKS, PLAYBACK_SPEED)
+    overflow shouldContainExactly listOf(CHAPTER_FIX, LISTENING_LOG)
+  }
 }

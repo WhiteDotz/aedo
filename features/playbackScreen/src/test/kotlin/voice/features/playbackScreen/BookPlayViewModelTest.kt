@@ -126,6 +126,7 @@ class BookPlayViewModelTest {
     sleepTimerStartStore = MemoryDataStore<SleepTimerStart?>(null),
     seekTimeStore = MemoryDataStore(20),
     toolbarActionsStore = MemoryDataStore(PlaybackToolbarAction.DEFAULT),
+    showCharacterListStore = MemoryDataStore(false),
     globalVolumeGainStore = globalVolumeGainStore,
     folderSync = folderSync,
     bookId = book.id,
@@ -582,11 +583,27 @@ class BookPlayViewModelTest {
     }
   }
 
+  @Test
+  fun `character list visibility reflects persisted setting and defaults to hidden`() = scope.runTest {
+    val store = MemoryDataStore(false)
+    val viewModel = viewModel(showCharacterListStore = store)
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) { viewModel.viewState() }.test {
+      var state = awaitItem()
+      while (state == null) state = awaitItem()
+      state.showCharacterList shouldBe false
+
+      store.updateData { true }
+      awaitItem()?.showCharacterList shouldBe true
+    }
+  }
+
   private fun viewModel(
     book: Book = this.book,
     livePlaybackFlow: MutableStateFlow<LivePlaybackState?> = MutableStateFlow(null),
     playStateFlow: MutableStateFlow<PlayStateManager.PlayState> = MutableStateFlow(PlayStateManager.PlayState.Paused),
     toolbarActionsStore: MemoryDataStore<Set<PlaybackToolbarAction>> = MemoryDataStore(PlaybackToolbarAction.DEFAULT),
+    showCharacterListStore: MemoryDataStore<Boolean> = MemoryDataStore(false),
   ): BookPlayViewModel {
     return BookPlayViewModel(
       bookRepository = mockk {
@@ -618,6 +635,7 @@ class BookPlayViewModelTest {
       sleepTimerStartStore = MemoryDataStore<SleepTimerStart?>(null),
       seekTimeStore = MemoryDataStore(20),
       toolbarActionsStore = toolbarActionsStore,
+      showCharacterListStore = showCharacterListStore,
       globalVolumeGainStore = globalVolumeGainStore,
       folderSync = folderSync,
       bookId = book.id,

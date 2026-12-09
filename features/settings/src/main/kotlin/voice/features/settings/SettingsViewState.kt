@@ -29,6 +29,7 @@ data class SettingsViewState(
   val sleepTimerAutoResetEnabled: Boolean,
   val sleep: SleepSettingsViewState,
   val ignoreFileTags: Boolean,
+  val showCharacterList: Boolean = false,
 ) {
 
   sealed interface Dialog {

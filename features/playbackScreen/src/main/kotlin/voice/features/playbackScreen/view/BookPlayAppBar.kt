@@ -53,6 +53,7 @@ internal fun BookPlayAppBar(
   val (pinnedActions, overflowActions) = partitionToolbarActions(
     pinnedActions = viewState.toolbarActions,
     chapterFixAvailable = onEditChapterNamesClick != null,
+    characterListEnabled = viewState.showCharacterList,
   )
   val onActionClick: (PlaybackToolbarAction) -> Unit = { action ->
     when (action) {
@@ -143,8 +144,8 @@ internal fun BookPlayAppBar(
       onVolumeBoostClick = onVolumeBoostClick,
       overflowActions = overflowActions,
       onActionClick = onActionClick,
-      // Long-press on the pinned icon is the quick bookmark; with the icon gone it needs a menu entry.
-      onQuickBookmarkClick = onBookmarkLongClick.takeIf { PlaybackToolbarAction.BOOKMARKS in overflowActions },
+      // Keep quick bookmark visible in the overflow menu in addition to long-pressing the pinned icon.
+      onQuickBookmarkClick = onBookmarkLongClick,
       onCustomizeToolbarClick = onCustomizeToolbarClick,
     )
   }

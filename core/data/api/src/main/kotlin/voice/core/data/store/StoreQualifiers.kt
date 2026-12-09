@@ -97,3 +97,7 @@ public annotation class PlaybackToolbarActionsStore
 
 @Qualifier
 public annotation class GlobalVolumeGainStore
+
+/** Whether the character list action is shown in the player toolbar/menu. Default false; backed up. */
+@Qualifier
+public annotation class ShowCharacterListStore

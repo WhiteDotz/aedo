@@ -526,6 +526,8 @@
     <string name="sleep_resume_restart">Volver a donde puse el temporizador</string>
     <string name="sleep_resume_unknown_chapter">el último capítulo</string>
     <string name="pref_ignore_file_tags">Usar los nombres de las carpetas en lugar de las etiquetas de los archivos</string>
+    <string name="pref_show_character_list">Mostrar lista de personajes</string>
+    <string name="pref_show_character_list_summary">Mostrar el botón de personajes en el reproductor</string>
     <string name="pref_ignore_file_tags_info">Toma los nombres de los libros y de los capítulos de los nombres de las carpetas y de los archivos, ignorando las etiquetas ID3 y de metadatos integradas. Las portadas de las imágenes de las carpetas se siguen usando. La duración y las marcas de navegación de capítulos siempre se leen. Al cambiar esta opción se vuelve a escanear tu biblioteca y se actualizan los libros existentes.</string>
     <string name="pref_ignore_file_tags_more_info">Más información sobre el uso de los nombres de carpetas y archivos</string>
     <string name="experimental">Experimental</string>
