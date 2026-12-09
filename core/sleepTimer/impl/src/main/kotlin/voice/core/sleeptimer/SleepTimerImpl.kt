@@ -62,12 +62,10 @@ class SleepTimerImpl internal constructor(
     job = scope.launch {
       when (mode) {
         is SleepTimerMode.TimedWithDuration -> {
-          prepareKnockListener()
           startCountdown(mode.duration)
         }
         SleepTimerMode.TimedWithDefault -> {
           val pref = sleepTimerPreferenceStore.data.first()
-          prepareKnockListener(pref)
           startCountdown(pref.duration)
         }
         is SleepTimerMode.EndOfChapter -> {
@@ -112,14 +110,9 @@ class SleepTimerImpl internal constructor(
   }
 
   /**
-   * Opens the microphone service NOW, while the sleep-timer sheet is still on screen: Android 14+ refuses a
-   * microphone foreground service started from the background, which is exactly where the app is when the
-   * countdown ends. The capture itself only begins in the grace window.
+   * Opens the microphone foreground service as the fade-out begins so it is ready before the grace
+   * window opens, without keeping the microphone armed during normal listening.
    */
-  private suspend fun prepareKnockListener() {
-    if (sleepTimerPreferenceStore.data.first().knockEnabled) knockDetector.prepare()
-  }
-
   private fun prepareKnockListener(preference: SleepTimerPreference) {
     if (preference.knockEnabled) knockDetector.prepare()
   }
@@ -138,6 +131,7 @@ class SleepTimerImpl internal constructor(
     // nobody heard. When the tail is empty (0 % or 0 min) nothing changes.
     val tail = preference.uncountedTail(duration)
     var tailStarted = false
+    var knockPrepared = false
     progressGate.resumeCounting()
     if (tail >= duration && duration > Duration.ZERO) {
       tailStarted = true
@@ -170,6 +164,10 @@ class SleepTimerImpl internal constructor(
         Logger.i("Sleep tail started ($tail left): progress is no longer saved")
         progressGate.stopCounting()
       }
+      if (!knockPrepared && left <= fadeOutDuration) {
+        knockPrepared = true
+        prepareKnockListener(preference)
+      }
       if (left < fadeOutDuration) {
         interval = 200.milliseconds
         updateVolume(left, fadeOutDuration)
@@ -177,6 +175,9 @@ class SleepTimerImpl internal constructor(
       delay(interval)
       left = max((left - interval).inWholeMilliseconds, 0).milliseconds
       _state.value = SleepTimerState.Enabled.WithDuration(left)
+    }
+    if (!knockPrepared) {
+      prepareKnockListener(preference)
     }
     playerController.setVolume(1f)
     _state.value = SleepTimerState.Disabled
