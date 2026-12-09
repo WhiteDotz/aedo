@@ -266,7 +266,7 @@ class BookPlayViewModelTest {
   @Test
   fun sleepTimerValueChanging() = scope.runTest {
     fun assertDialogSleepTime(expected: Int) {
-      viewModel.dialogState.value shouldBe BookPlayDialogViewState.SleepTimer(SleepTimerViewState(expected))
+      viewModel.dialogState.value shouldBe BookPlayDialogViewState.SleepTimer(SleepTimerViewState.Off(expected))
     }
 
     viewModel.toggleSleepTimer()
@@ -322,6 +322,41 @@ class BookPlayViewModelTest {
     viewModel.cancelSleepTimer()
     verify(exactly = 1) { sleepTimer.disable() }
     sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Disabled>()
+  }
+
+  @Test
+  fun `sleep timer sheet opens in off state when disabled and running state when active`() = scope.runTest {
+    viewModel.toggleSleepTimer()
+    yield()
+    viewModel.dialogState.value shouldBe BookPlayDialogViewState.SleepTimer(SleepTimerViewState.Off(customSleepTime = 5))
+
+    viewModel.onAcceptSleepTime(20)
+    yield()
+    viewModel.toggleSleepTimer()
+    yield()
+    viewModel.dialogState.value shouldBe BookPlayDialogViewState.SleepTimer(
+      SleepTimerViewState.Running.WithDuration(remainingMinutes = 20),
+    )
+
+    viewModel.extendSleepTimer(15)
+    yield()
+    verify(exactly = 1) { sleepTimer.enable(TimedWithDuration(35.minutes)) }
+    viewModel.dialogState.value shouldBe null
+  }
+
+  @Test
+  fun `sleep timer sheet opens in running chapters state when end-of-chapter timer is active`() = scope.runTest {
+    viewModel.onAcceptSleepAtEndOfChapter()
+    yield()
+    viewModel.toggleSleepTimer()
+    yield()
+    viewModel.dialogState.value shouldBe BookPlayDialogViewState.SleepTimer(
+      SleepTimerViewState.Running.WithEndOfChapter(chaptersRemaining = 1),
+    )
+
+    viewModel.extendSleepTimerChapter()
+    yield()
+    verify(exactly = 1) { sleepTimer.enable(SleepTimerMode.EndOfChapter(2)) }
   }
 
   @Test

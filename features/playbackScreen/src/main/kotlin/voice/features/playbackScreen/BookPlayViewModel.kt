@@ -311,7 +311,7 @@ class BookPlayViewModel(
       // arbitrarily large timer (decrement already clamps at 1).
       val newTime = (customTime + 1).coerceAtMost(MAX_SLEEP_TIME_MINUTES)
       sleepTimerPreferenceStore.updateData { preference -> preference.copy(duration = newTime.minutes) }
-      SleepTimerViewState(newTime, it.chapterCount)
+      SleepTimerViewState.Off(newTime, it.chapterCount)
     }
   }
 
@@ -322,7 +322,7 @@ class BookPlayViewModel(
       sleepTimerPreferenceStore.updateData { preference ->
         preference.copy(duration = newTime.minutes)
       }
-      SleepTimerViewState(newTime, it.chapterCount)
+      SleepTimerViewState.Off(newTime, it.chapterCount)
     }
   }
 
@@ -332,7 +332,7 @@ class BookPlayViewModel(
       sleepTimerPreferenceStore.updateData { preference ->
         preference.copy(chaptersCount = newCount)
       }
-      SleepTimerViewState(it.customSleepTime, newCount)
+      SleepTimerViewState.Off(it.customSleepTime, newCount)
     }
   }
 
@@ -342,12 +342,11 @@ class BookPlayViewModel(
       sleepTimerPreferenceStore.updateData { preference ->
         preference.copy(chaptersCount = newCount)
       }
-      SleepTimerViewState(it.customSleepTime, newCount)
+      SleepTimerViewState.Off(it.customSleepTime, newCount)
     }
   }
 
   fun onAcceptSleepTime(time: Int) {
-    armedMinutes = time
     updateSleepTimeViewState {
       rememberTimerStart()
       sleepTimer.enable(TimedWithDuration(time.minutes))
@@ -378,15 +377,16 @@ class BookPlayViewModel(
     }
   }
 
-  private fun updateSleepTimeViewState(update: suspend (SleepTimerViewState) -> SleepTimerViewState?) {
+  private fun updateSleepTimeViewState(update: suspend (SleepTimerViewState.Off) -> SleepTimerViewState.Off?) {
     scope.launch {
       val current = dialogState.value
-      val updated: SleepTimerViewState? = if (current is BookPlayDialogViewState.SleepTimer) {
-        update(current.viewState)
+      val currentOff = (current as? BookPlayDialogViewState.SleepTimer)?.viewState as? SleepTimerViewState.Off
+      val updated: SleepTimerViewState? = if (currentOff != null) {
+        update(currentOff)
       } else {
         val pref = sleepTimerPreferenceStore.data.first()
         update(
-          SleepTimerViewState(
+          SleepTimerViewState.Off(
             customSleepTime = pref.duration.inWholeMinutes.toInt(),
             chapterCount = pref.chaptersCount,
           ),
@@ -572,21 +572,27 @@ class BookPlayViewModel(
     }
   }
 
-  /** How long the last timer was armed for; a wake signal adds exactly that much again. */
-  private var armedMinutes: Int? = null
-
   fun toggleSleepTimer() {
     scope.launch {
       Logger.d("toggleSleepTimer while active=${sleepTimer.state.value}")
       // Tapping the moon never cancels: cancelling lives inside the sheet, next to "add more time", so a
       // second tap cannot silently drop the timer the listener armed.
-      _dialogState.value = BookPlayDialogViewState.SleepTimer(
-        viewState = SleepTimerViewState(
-          customSleepTime = sleepTimerPreferenceStore.data.first().duration.inWholeMinutes.toInt(),
-          activeMinutes = (sleepTimer.state.value as? SleepTimerState.Enabled.WithDuration)
-            ?.leftDuration?.inWholeMinutes?.toInt(),
-        ),
-      )
+      val viewState: SleepTimerViewState = when (val active = sleepTimer.state.value) {
+        SleepTimerState.Disabled -> {
+          val pref = sleepTimerPreferenceStore.data.first()
+          SleepTimerViewState.Off(
+            customSleepTime = pref.duration.inWholeMinutes.toInt(),
+            chapterCount = pref.chaptersCount,
+          )
+        }
+        is SleepTimerState.Enabled.WithDuration -> SleepTimerViewState.Running.WithDuration(
+          remainingMinutes = ((active.leftDuration.inWholeSeconds + 59) / 60).toInt().coerceAtLeast(1),
+        )
+        is SleepTimerState.Enabled.WithEndOfChapter -> SleepTimerViewState.Running.WithEndOfChapter(
+          chaptersRemaining = active.chaptersRemaining,
+        )
+      }
+      _dialogState.value = BookPlayDialogViewState.SleepTimer(viewState = viewState)
     }
   }
 
@@ -595,11 +601,17 @@ class BookPlayViewModel(
     dismissDialog()
   }
 
-  fun extendSleepTimer() {
-    val extra = armedMinutes ?: return
+  fun extendSleepTimer(extraMinutes: Int) {
     val left = (sleepTimer.state.value as? SleepTimerState.Enabled.WithDuration)?.leftDuration
       ?: return
-    sleepTimer.enable(TimedWithDuration(left + extra.minutes))
+    sleepTimer.enable(TimedWithDuration(left + extraMinutes.minutes))
+    dismissDialog()
+  }
+
+  fun extendSleepTimerChapter() {
+    val remaining = (sleepTimer.state.value as? SleepTimerState.Enabled.WithEndOfChapter)?.chaptersRemaining
+      ?: return
+    sleepTimer.enable(SleepTimerMode.EndOfChapter(remaining + 1))
     dismissDialog()
   }
 

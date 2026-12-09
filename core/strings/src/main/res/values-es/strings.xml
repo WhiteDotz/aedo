@@ -140,6 +140,8 @@
       <item quantity="other">Quedan %1$d minutos</item>
     </plurals>
     <string name="sleep_timer_cancel">Cancelar temporizador</string>
+    <string name="sleep_timer_extend_short">+%1$d min</string>
+    <string name="sleep_timer_extend_chapter">+1 capítulo</string>
     <string name="sleep_timer.button.increment">Más largo</string>
     <string name="sleep_timer.button.decrement">Más corto</string>
     <plurals name="minutes">
