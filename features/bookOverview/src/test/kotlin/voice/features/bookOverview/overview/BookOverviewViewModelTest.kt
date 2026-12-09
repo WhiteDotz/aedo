@@ -22,13 +22,16 @@ import voice.core.data.GridMode
 import voice.core.data.repo.BookContentRepo
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.ListeningSessionRepo
+import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
 import voice.core.playback.overlay
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.remote.RefreshAllResult
 import voice.core.remote.RemoteCoverCache
+import voice.core.remote.RemoteLibraryRefresher
 import voice.core.scanner.DeviceHasStoragePermissionBug
 import voice.core.scanner.MediaScanTrigger
 import voice.core.search.BookSearch
@@ -77,6 +80,8 @@ class BookOverviewViewModelTest {
       experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(true),
       organisationRepo = mockk { every { flow() } returns MutableStateFlow(voice.core.data.LibraryOrganisation()) },
       remoteBookRepo = mockk { every { flow() } returns MutableStateFlow(emptyList()) },
+      remoteSourceRepo = mockk<RemoteSourceRepo> { every { flow() } returns MutableStateFlow(emptyList()) },
+      remoteLibraryRefresher = mockk<RemoteLibraryRefresher> { coEvery { refreshAll() } returns RefreshAllResult.NoSources },
       downloadScheduler = mockk(),
       downloadProgress = mockk { every { flow() } returns kotlinx.coroutines.flow.flowOf(emptyMap()) },
       coverCache = mockk<RemoteCoverCache> { every { fileFor(any()) } returns null },

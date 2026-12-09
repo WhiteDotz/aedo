@@ -30,6 +30,14 @@ public sealed interface RefreshResult {
   public data class Unreachable(val message: String) : RefreshResult
 }
 
+public sealed interface RefreshAllResult {
+  public data object NoSources : RefreshAllResult
+
+  public data class Ok(val books: Int) : RefreshAllResult
+
+  public data class Error(val result: RefreshResult) : RefreshAllResult
+}
+
 /** Re-lists a source and stores the result; a failure leaves the books already known untouched. */
 @Inject
 public class RemoteLibraryRefresher(
@@ -40,6 +48,27 @@ public class RemoteLibraryRefresher(
   private val downloadsRoot: DownloadsRoot,
   private val covers: RemoteCoverCache,
 ) {
+
+  /**
+   * Refreshes every configured remote source through [refresh], so the library and the Remote Sources
+   * screen share a single refresh code path. Returns [RefreshAllResult.NoSources] without touching
+   * the network when no remote sources exist.
+   */
+  public suspend fun refreshAll(): RefreshAllResult {
+    val configured = sources.all()
+    if (configured.isEmpty()) return RefreshAllResult.NoSources
+    var totalBooks = 0
+    var firstFailure: RefreshResult? = null
+    for (source in configured) {
+      when (val result = refresh(source.id)) {
+        is RefreshResult.Ok -> totalBooks += result.books
+        RefreshResult.Unauthorized,
+        is RefreshResult.Unreachable,
+        -> if (firstFailure == null) firstFailure = result
+      }
+    }
+    return firstFailure?.let { RefreshAllResult.Error(it) } ?: RefreshAllResult.Ok(totalBooks)
+  }
 
   @IgnorableReturnValue
   public suspend fun refresh(sourceId: String): RefreshResult {

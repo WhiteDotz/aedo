@@ -35,6 +35,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -75,6 +76,8 @@ import kotlinx.coroutines.launch
 import voice.core.common.rootGraphAs
 import voice.core.data.BookId
 import voice.core.data.LibraryOrganisation
+import voice.core.remote.RefreshAllResult
+import voice.core.remote.RefreshResult
 import voice.core.ui.PlayButton
 import voice.core.ui.VoiceTheme
 import voice.features.bookOverview.bottomSheet.BottomSheetContent
@@ -261,6 +264,28 @@ fun BookOverviewScreen(
       if (result == SnackbarResult.ActionPerformed && notice.change != null) shelfViewModel.undo(notice.change)
     }
   }
+  LaunchedEffect(bookOverviewViewModel, resources) {
+    bookOverviewViewModel.remoteRefreshNotices.collectLatest { notice ->
+      val message = when (notice) {
+        RefreshAllResult.NoSources -> return@collectLatest
+        is RefreshAllResult.Ok -> resources.getQuantityString(
+          StringsR.plurals.remote_refresh_result_ok,
+          notice.books,
+          notice.books,
+        )
+        is RefreshAllResult.Error -> when (val result = notice.result) {
+          RefreshResult.Unauthorized -> resources.getString(StringsR.string.remote_probe_unauthorized)
+          is RefreshResult.Unreachable -> resources.getString(StringsR.string.remote_probe_unreachable, result.message)
+          is RefreshResult.Ok -> resources.getQuantityString(
+            StringsR.plurals.remote_refresh_result_ok,
+            result.books,
+            result.books,
+          )
+        }
+      }
+      snackbar.showSnackbar(message)
+    }
+  }
   BackHandler(enabled = shelfViewModel.selecting) { shelfViewModel.cancelSelection() }
   BackHandler(
     enabled = shelfViewModel.organising && shelfViewModel.dialog == null && shelfViewModel.draft == null,
@@ -348,8 +373,12 @@ fun BookOverviewScreen(
             seriesViewModel.create(shelfViewModel.selected.toList())
             shelfViewModel.cancelSelection()
           },
+          showRefresh = viewState.hasRemoteSources,
+          isRefreshing = viewState.isRefreshingRemote,
+          onRefresh = bookOverviewViewModel::refreshRemoteSources,
         )
       },
+      onRefreshRemote = bookOverviewViewModel::refreshRemoteSources,
       snackbar = { SnackbarHost(snackbar) },
       onShelfToggle = { section -> if (!section.current) shelfViewModel.toggleExpanded(section.id, section.expanded) },
       onShelfMenu = { shelfViewModel.dialog = ShelfDialog.Menu(it) },
@@ -536,6 +565,7 @@ internal fun BookOverview(
   onOrganise: (Set<BookId>) -> Unit = {},
   miniPlayer: @Composable () -> Unit = {},
   showMiniPlayer: Boolean = false,
+  onRefreshRemote: () -> Unit = {},
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   Scaffold(
@@ -593,59 +623,72 @@ internal fun BookOverview(
         )
         return@Scaffold
       }
-      when (viewState.layoutMode) {
-        BookOverviewLayoutMode.List -> {
-          ListBooks(
-            openSeriesKey = openSeriesKey,
-            sharedTransitionScope = sharedTransitionScope,
-            state = listState,
-            onSeriesClick = onSeriesClick,
-            onSeriesLongClick = onSeriesLongClick,
-            sections = sections,
-            onShelfToggle = onShelfToggle,
-            onShelfMenu = onShelfMenu,
-            onShelfAdd = onShelfAdd,
-            activeCoverKey = activeCoverKey,
-            onCoverOrigin = onCoverOrigin,
-            selecting = selecting,
-            selected = selected,
-            onSelect = onSelect,
-            organising = organising,
-            dragState = dragState,
-            onOrganise = onOrganise,
-            onBookClick = onBookClick,
-            onBookLongClick = onBookLongClick,
-            showPermissionBugCard = viewState.showStoragePermissionBugCard,
-            onPermissionBugCardClick = onPermissionBugCardClick,
-          )
+      val content: @Composable () -> Unit = {
+        when (viewState.layoutMode) {
+          BookOverviewLayoutMode.List -> {
+            ListBooks(
+              openSeriesKey = openSeriesKey,
+              sharedTransitionScope = sharedTransitionScope,
+              state = listState,
+              onSeriesClick = onSeriesClick,
+              onSeriesLongClick = onSeriesLongClick,
+              sections = sections,
+              onShelfToggle = onShelfToggle,
+              onShelfMenu = onShelfMenu,
+              onShelfAdd = onShelfAdd,
+              activeCoverKey = activeCoverKey,
+              onCoverOrigin = onCoverOrigin,
+              selecting = selecting,
+              selected = selected,
+              onSelect = onSelect,
+              organising = organising,
+              dragState = dragState,
+              onOrganise = onOrganise,
+              onBookClick = onBookClick,
+              onBookLongClick = onBookLongClick,
+              showPermissionBugCard = viewState.showStoragePermissionBugCard,
+              onPermissionBugCardClick = onPermissionBugCardClick,
+            )
+          }
+          BookOverviewLayoutMode.Grid, BookOverviewLayoutMode.Books -> {
+            GridBooks(
+              openSeriesKey = openSeriesKey,
+              booksMode = viewState.layoutMode == BookOverviewLayoutMode.Books,
+              booksPerRow = viewState.booksPerRow,
+              sharedTransitionScope = sharedTransitionScope,
+              state = gridState,
+              onSeriesClick = onSeriesClick,
+              onSeriesLongClick = onSeriesLongClick,
+              sections = sections,
+              onShelfToggle = onShelfToggle,
+              onShelfMenu = onShelfMenu,
+              onShelfAdd = onShelfAdd,
+              activeCoverKey = activeCoverKey,
+              onCoverOrigin = onCoverOrigin,
+              selecting = selecting,
+              selected = selected,
+              onSelect = onSelect,
+              organising = organising,
+              dragState = dragState,
+              onOrganise = onOrganise,
+              onBookClick = onBookClick,
+              onBookLongClick = onBookLongClick,
+              showPermissionBugCard = viewState.showStoragePermissionBugCard,
+              onPermissionBugCardClick = onPermissionBugCardClick,
+            )
+          }
         }
-        BookOverviewLayoutMode.Grid, BookOverviewLayoutMode.Books -> {
-          GridBooks(
-            openSeriesKey = openSeriesKey,
-            booksMode = viewState.layoutMode == BookOverviewLayoutMode.Books,
-            booksPerRow = viewState.booksPerRow,
-            sharedTransitionScope = sharedTransitionScope,
-            state = gridState,
-            onSeriesClick = onSeriesClick,
-            onSeriesLongClick = onSeriesLongClick,
-            sections = sections,
-            onShelfToggle = onShelfToggle,
-            onShelfMenu = onShelfMenu,
-            onShelfAdd = onShelfAdd,
-            activeCoverKey = activeCoverKey,
-            onCoverOrigin = onCoverOrigin,
-            selecting = selecting,
-            selected = selected,
-            onSelect = onSelect,
-            organising = organising,
-            dragState = dragState,
-            onOrganise = onOrganise,
-            onBookClick = onBookClick,
-            onBookLongClick = onBookLongClick,
-            showPermissionBugCard = viewState.showStoragePermissionBugCard,
-            onPermissionBugCardClick = onPermissionBugCardClick,
-          )
+      }
+      if (viewState.hasRemoteSources && !organising && !selecting) {
+        PullToRefreshBox(
+          isRefreshing = viewState.isRefreshingRemote,
+          onRefresh = onRefreshRemote,
+          modifier = Modifier.fillMaxSize(),
+        ) {
+          content()
         }
+      } else {
+        content()
       }
     }
   }
