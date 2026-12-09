@@ -23,7 +23,7 @@ public annotation class SleepStopStore
 
 /** Where the book was when the last sleep timer was armed. */
 @Qualifier
-public annotation class SleepTimerStartStore
+public annotation class SleepTimerChainStore
 
 @Qualifier
 public annotation class GridModeStore

@@ -22,8 +22,8 @@ import voice.core.data.OpenSessionCheckpoint
 import voice.core.data.PlaybackToolbarAction
 import voice.core.data.ThemeMode
 import voice.core.data.sleeptimer.SleepStop
+import voice.core.data.sleeptimer.SleepTimerChain
 import voice.core.data.sleeptimer.SleepTimerPreference
-import voice.core.data.sleeptimer.SleepTimerStart
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -128,12 +128,12 @@ public interface StoreModule {
 
   @Provides
   @SingleIn(AppScope::class)
-  @SleepTimerStartStore
-  private fun sleepTimerStartStore(factory: VoiceDataStoreFactory): DataStore<SleepTimerStart?> {
+  @SleepTimerChainStore
+  private fun sleepTimerChainStore(factory: VoiceDataStoreFactory): DataStore<SleepTimerChain> {
     return factory.create(
-      serializer = SleepTimerStart.serializer().nullable,
-      defaultValue = null,
-      fileName = "sleepTimerStart",
+      serializer = SleepTimerChain.serializer(),
+      defaultValue = SleepTimerChain.EMPTY,
+      fileName = "sleepTimerChain",
       replaceCorruptedWithDefault = true,
     )
   }

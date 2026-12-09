@@ -441,7 +441,10 @@
     <string name="sleep_resume_message">The timer stopped at %1$s in %2$s. The last stretch played while you were probably asleep.</string>
     <string name="sleep_resume_keep">I heard it all</string>
     <string name="sleep_resume_floor">Back to my last awake spot</string>
-    <string name="sleep_resume_restart">Back to where I set the timer</string>
+    <string name="sleep_resume_starts_heading">Return to a timer start</string>
+    <string name="sleep_resume_start_item">%1$s · %2$s (%3$d min)</string>
+    <string name="sleep_resume_start_item_no_duration">%1$s · %2$s</string>
+    <string name="sleep_resume_book_start">Start book over</string>
     <string name="sleep_resume_unknown_chapter">the last chapter</string>
     <string name="pref_ignore_file_tags">Use folder names instead of file tags</string>
     <string name="pref_show_character_list">Show character list</string>

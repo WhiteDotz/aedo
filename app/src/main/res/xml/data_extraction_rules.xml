@@ -79,6 +79,12 @@
         <exclude
             domain="file"
             path="datastore/sleepTimerStart.tmp" />
+        <exclude
+            domain="file"
+            path="datastore/sleepTimerChain" />
+        <exclude
+            domain="file"
+            path="datastore/sleepTimerChain.tmp" />
     </cloud-backup>
     <device-transfer>
         <include
@@ -162,5 +168,11 @@
         <exclude
             domain="file"
             path="datastore/sleepTimerStart.tmp" />
+        <exclude
+            domain="file"
+            path="datastore/sleepTimerChain" />
+        <exclude
+            domain="file"
+            path="datastore/sleepTimerChain.tmp" />
     </device-transfer>
 </data-extraction-rules>

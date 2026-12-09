@@ -39,6 +39,7 @@ import voice.core.data.PlaybackToolbarAction
 import voice.core.data.repo.BookCharacterRepo
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.sleeptimer.SleepStop
+import voice.core.data.sleeptimer.SleepTimerChain
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.sleeptimer.SleepTimerStart
 import voice.core.foldersync.FolderSync
@@ -55,7 +56,10 @@ import voice.core.sleeptimer.SleepTimerMode
 import voice.core.sleeptimer.SleepTimerMode.TimedWithDuration
 import voice.core.sleeptimer.SleepTimerState
 import voice.features.sleepTimer.SleepTimerViewState
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -92,6 +96,7 @@ class BookPlayViewModelTest {
   private val player = mockk<PlayerController> {
     every { pauseIfCurrentBookDifferentFrom(any()) } just Runs
     every { setGain(any(), any()) } returns Job().apply { complete() }
+    every { setPosition(any(), any(), any()) } just Runs
     coEvery { awaitGainChanges() } just Runs
   }
   private val playStateManager = mockk<PlayStateManager> {
@@ -123,12 +128,13 @@ class BookPlayViewModelTest {
     batteryOptimization = mockk(),
     sleepTimerPreferenceStore = sleepTimerDataStore,
     sleepStopStore = MemoryDataStore<SleepStop?>(null),
-    sleepTimerStartStore = MemoryDataStore<SleepTimerStart?>(null),
+    sleepTimerChainStore = MemoryDataStore(SleepTimerChain.EMPTY),
     seekTimeStore = MemoryDataStore(20),
     toolbarActionsStore = MemoryDataStore(PlaybackToolbarAction.DEFAULT),
     showCharacterListStore = MemoryDataStore(false),
     globalVolumeGainStore = globalVolumeGainStore,
     folderSync = folderSync,
+    clock = Clock.fixed(Instant.parse("2026-12-07T23:00:00Z"), ZoneOffset.UTC),
     bookId = book.id,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
   )
@@ -604,10 +610,14 @@ class BookPlayViewModelTest {
     playStateFlow: MutableStateFlow<PlayStateManager.PlayState> = MutableStateFlow(PlayStateManager.PlayState.Paused),
     toolbarActionsStore: MemoryDataStore<Set<PlaybackToolbarAction>> = MemoryDataStore(PlaybackToolbarAction.DEFAULT),
     showCharacterListStore: MemoryDataStore<Boolean> = MemoryDataStore(false),
+    sleepStopStore: MemoryDataStore<SleepStop?> = MemoryDataStore(null),
+    sleepTimerChainStore: MemoryDataStore<SleepTimerChain> = MemoryDataStore(SleepTimerChain.EMPTY),
+    clock: Clock = Clock.fixed(Instant.parse("2026-12-07T23:00:00Z"), ZoneOffset.UTC),
+    bookProvider: () -> Book = { book },
   ): BookPlayViewModel {
     return BookPlayViewModel(
       bookRepository = mockk {
-        coEvery { get(book.id) } returns book
+        coEvery { get(book.id) } answers { bookProvider() }
         every { flow(book.id) } returns MutableStateFlow(book)
       },
       currentBookResolver = currentBookResolver,
@@ -631,17 +641,169 @@ class BookPlayViewModelTest {
       volumeGainFormatter = VolumeGainFormatter(),
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
-      sleepStopStore = MemoryDataStore<SleepStop?>(null),
-      sleepTimerStartStore = MemoryDataStore<SleepTimerStart?>(null),
+      sleepStopStore = sleepStopStore,
+      sleepTimerChainStore = sleepTimerChainStore,
       seekTimeStore = MemoryDataStore(20),
       toolbarActionsStore = toolbarActionsStore,
       showCharacterListStore = showCharacterListStore,
       globalVolumeGainStore = globalVolumeGainStore,
       folderSync = folderSync,
+      clock = clock,
       bookId = book.id,
       dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
     )
   }
+
+  @Test
+  fun `arming once and extending twice keeps a single start in the chain`() = scope.runTest {
+    val clock = MutableClock(Instant.parse("2026-12-07T23:00:00Z"))
+    val chainStore = MemoryDataStore(SleepTimerChain.EMPTY)
+    val vm = viewModel(sleepTimerChainStore = chainStore, clock = clock)
+
+    vm.onAcceptSleepTime(30)
+    advanceUntilIdle()
+
+    clock.advanceMinutes(25)
+    vm.extendSleepTimer(15)
+    clock.advanceMinutes(15)
+    vm.extendSleepTimer(15)
+    advanceUntilIdle()
+
+    val entries = chainStore.data.first().forBook(book.id.value)
+    entries.size shouldBe 1
+    entries.single().armedMinutes shouldBe 30
+    entries.single().atEpochMillis shouldBe Instant.parse("2026-12-07T23:00:00Z").toEpochMilli()
+  }
+
+  @Test
+  fun `arming a second timer after the first finishes records two starts`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val chainStore = MemoryDataStore(SleepTimerChain.EMPTY)
+    var currentBook = book.copy(content = book.content.copy(positionInChapter = 1_000L))
+    val vm = viewModel(
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+      bookProvider = { currentBook },
+    )
+
+    vm.onAcceptSleepTime(30)
+    advanceUntilIdle()
+
+    // First timer runs to completion.
+    clock.advanceMinutes(30)
+    sleepTimer.disable()
+
+    currentBook = book.copy(content = book.content.copy(positionInChapter = 3_500L))
+    vm.onAcceptSleepTime(20)
+    advanceUntilIdle()
+
+    val entries = chainStore.data.first().forBook(book.id.value)
+    entries.map { it.positionMs } shouldContainExactly listOf(1_000L, 3_500L)
+    entries.map { it.armedMinutes } shouldContainExactly listOf(30, 20)
+  }
+
+  @Test
+  fun `arming after cancelling records two starts and morning dialog lets user choose`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val chainStore = MemoryDataStore(SleepTimerChain.EMPTY)
+    val stopStore = MemoryDataStore<SleepStop?>(null)
+    var currentBook = book.copy(content = book.content.copy(positionInChapter = 1_000L))
+    val vm = viewModel(
+      sleepStopStore = stopStore,
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+      bookProvider = { currentBook },
+    )
+
+    // Case 3: arm 30m, cancel/suspend, arm 20m later -> two starts.
+    vm.onAcceptSleepTime(30)
+    advanceUntilIdle()
+    vm.cancelSleepTimer()
+
+    clock.advanceMinutes(40)
+    currentBook = book.copy(content = book.content.copy(positionInChapter = 4_000L))
+    vm.onAcceptSleepTime(20)
+    advanceUntilIdle()
+
+    chainStore.data.first().forBook(book.id.value).map { it.positionMs } shouldContainExactly listOf(1_000L, 4_000L)
+
+    // Next morning (>4 hours later): dialog lists both starts and choosing one seeks there and clears the chain.
+    val stopAt = clock.millis() + 15 * 60_000L
+    stopStore.updateData {
+      SleepStop(
+        bookId = book.id.value,
+        chapterId = book.chapters[0].id.value,
+        floorPositionMs = 5_000L,
+        stoppedChapterId = book.chapters[0].id.value,
+        stoppedPositionMs = 7_000L,
+        atEpochMillis = stopAt,
+      )
+    }
+    clock.advanceMinutes(6 * 60)
+
+    val morningVm = viewModel(
+      sleepStopStore = stopStore,
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+      bookProvider = { currentBook },
+    )
+    advanceUntilIdle()
+
+    val resume = morningVm.dialogState.value.shouldBeInstanceOf<BookPlayDialogViewState.SleepResume>()
+    resume.starts.map { it.positionMs } shouldContainExactly listOf(1_000L, 4_000L)
+    resume.starts.map { it.armedMinutes } shouldContainExactly listOf(30, 20)
+
+    morningVm.restoreSleepStart(resume.starts[1])
+    advanceUntilIdle()
+
+    verify(exactly = 1) { player.setPosition(time = 4_000L, id = book.chapters[0].id) }
+    stopStore.data.first() shouldBe null
+    chainStore.data.first() shouldBe SleepTimerChain.EMPTY
+  }
+
+  @Test
+  fun `new day clears stale chain and restartBookAfterSleep seeks to chapter zero`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val chainStore = MemoryDataStore(
+      SleepTimerChain(
+        listOf(
+          SleepTimerStart(
+            bookId = book.id.value,
+            chapterId = book.chapters[0].id.value,
+            positionMs = 2_000L,
+            atEpochMillis = nightStart.toEpochMilli(),
+            armedMinutes = 30,
+          ),
+        ),
+      ),
+    )
+    clock.advanceMinutes(5 * 60)
+
+    val nextDayVm = viewModel(sleepTimerChainStore = chainStore, clock = clock)
+    advanceUntilIdle()
+
+    chainStore.data.first() shouldBe SleepTimerChain.EMPTY
+
+    nextDayVm.restartBookAfterSleep()
+    advanceUntilIdle()
+
+    verify(exactly = 1) { player.setPosition(time = 0L, id = book.chapters[0].id) }
+  }
+}
+
+private class MutableClock(private var current: Instant) : Clock() {
+  fun advanceMinutes(minutes: Long) {
+    current = current.plusSeconds(minutes * 60)
+  }
+
+  override fun getZone(): ZoneId = ZoneOffset.UTC
+
+  override fun withZone(zone: ZoneId): Clock = this
+
+  override fun instant(): Instant = current
 }
 
 private fun book(
