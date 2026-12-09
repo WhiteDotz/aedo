@@ -55,9 +55,12 @@ private class TestKnockDetector : KnockDetector {
   private val knocks = Channel<Unit>(capacity = Channel.UNLIMITED)
 
   var prepared = false
+  var prepareCount = 0
+  var releaseCount = 0
 
   override fun prepare() {
     prepared = true
+    prepareCount++
   }
 
   override suspend fun detect() {
@@ -66,6 +69,7 @@ private class TestKnockDetector : KnockDetector {
 
   override fun release() {
     prepared = false
+    releaseCount++
   }
 
   override fun meter(): Flow<Double> = emptyFlow()
@@ -278,10 +282,15 @@ class SleepTimerImplTest {
     }
     sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
     advanceTimeBy(1)
+    knockDetector.prepared shouldBe false
+
+    // Entering fade-out (2s left) prepares the detector before the grace window opens.
+    advanceTimeBy(8.seconds)
+    runCurrent()
     knockDetector.prepared shouldBe true
 
     // First grace window: one knock buys the extension.
-    advanceTimeBy(10.seconds + 1.seconds)
+    advanceTimeBy(3.seconds)
     runCurrent()
     coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
     knockDetector.knock()
@@ -303,6 +312,58 @@ class SleepTimerImplTest {
     advanceTimeBy(1.minutes + 1.minutes + 1.seconds)
     runCurrent()
     sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    knockDetector.prepared shouldBe false
+  }
+
+  @Test
+  fun `knock detector stays unarmed during normal playback and prepares once fade-out starts`() = testScope.runTest {
+    fadeOutStore.updateData { 5.seconds }
+    sleepTimerPreferenceStore.updateData {
+      it.copy(shakeEnabled = false, knockEnabled = true, wakeWindowMinutes = 1)
+    }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(20.seconds))
+
+    // Normal playback well before fade-out (5s left): microphone stays unarmed.
+    advanceTimeBy(14.seconds)
+    runCurrent()
+    knockDetector.prepared shouldBe false
+    knockDetector.prepareCount shouldBe 0
+
+    // Crossing into fade-out (<= 5s left) prepares the detector once, before any knock can arrive.
+    advanceTimeBy(1.seconds)
+    runCurrent()
+    knockDetector.prepared shouldBe true
+    knockDetector.prepareCount shouldBe 1
+
+    // Additional fade-out ticks do not re-prepare repeatedly.
+    advanceTimeBy(2.seconds)
+    runCurrent()
+    knockDetector.prepareCount shouldBe 1
+
+    // Cancelling the timer releases the detector.
+    sleepTimer.disable()
+    knockDetector.prepared shouldBe false
+    (knockDetector.releaseCount >= 1) shouldBe true
+  }
+
+  @Test
+  fun `knock detector prepares at the wake window and releases when fade-out duration is zero`() = testScope.runTest {
+    fadeOutStore.updateData { 0.seconds }
+    sleepTimerPreferenceStore.updateData {
+      it.copy(shakeEnabled = false, knockEnabled = true, wakeWindowMinutes = 1)
+    }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+
+    advanceTimeBy(9.seconds)
+    runCurrent()
+    knockDetector.prepared shouldBe false
+
+    advanceTimeBy(2.seconds)
+    runCurrent()
+    knockDetector.prepared shouldBe true
+
+    advanceTimeBy(1.minutes + 1.seconds)
+    runCurrent()
     knockDetector.prepared shouldBe false
   }
 
