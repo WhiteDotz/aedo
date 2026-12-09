@@ -353,6 +353,8 @@
       <item quantity="other">%1$d minutes left</item>
     </plurals>
     <string name="sleep_timer_cancel">Cancel sleep timer</string>
+    <string name="sleep_timer_extend_short">+%1$d min</string>
+    <string name="sleep_timer_extend_chapter">+1 chapter</string>
     <string name="sleep_timer.button.increment">Longer</string>
     <string name="sleep_timer.button.decrement">Shorter</string>
     <string name="end_of_chapter_subtitle">Includes your current chapter</string>
