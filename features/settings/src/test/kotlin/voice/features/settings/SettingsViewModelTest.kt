@@ -55,6 +55,7 @@ class SettingsViewModelTest {
   private val lockscreenSecondaryTextModeStore = MemoryDataStore(LockscreenSecondaryTextMode.CHAPTER)
   private val experimentalPlaybackPersistenceStore = MemoryDataStore(false)
   private val ignoreFileTagsStore = MemoryDataStore(false)
+  private val showCharacterListStore = MemoryDataStore(false)
   private val mediaScanTrigger = mockk<MediaScanTrigger>(relaxed = true)
   private val knockDetector = mockk<KnockDetector>(relaxed = true)
 
@@ -75,6 +76,7 @@ class SettingsViewModelTest {
     lockscreenSecondaryTextModeStore = lockscreenSecondaryTextModeStore,
     experimentalPlaybackPersistenceStore = experimentalPlaybackPersistenceStore,
     ignoreFileTagsStore = ignoreFileTagsStore,
+    showCharacterListStore = showCharacterListStore,
     mediaScanTrigger = mediaScanTrigger,
     remoteSources = mockk(relaxed = true),
     knockDetector = knockDetector,
@@ -107,6 +109,21 @@ class SettingsViewModelTest {
       awaitItem().gridMode shouldBe GridMode.LIST
       viewModel.setLibraryView(GridMode.GRID)
       awaitItem().gridMode shouldBe GridMode.GRID
+    }
+  }
+
+  @Test
+  fun `show character list defaults to false and persists changes`() = scope.runTest {
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) { viewModel.viewState() }.test {
+      awaitItem().showCharacterList shouldBe false
+
+      viewModel.setShowCharacterList(true)
+      awaitItem().showCharacterList shouldBe true
+      showCharacterListStore.data.first() shouldBe true
+
+      viewModel.setShowCharacterList(false)
+      awaitItem().showCharacterList shouldBe false
+      showCharacterListStore.data.first() shouldBe false
     }
   }
 

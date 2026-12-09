@@ -31,6 +31,7 @@ import voice.core.data.store.MediaButtonDoubleClickHandlerStore
 import voice.core.data.store.MediaButtonTripleClickHandlerStore
 import voice.core.data.store.PlaybackToolbarActionsStore
 import voice.core.data.store.SeekTimeStore
+import voice.core.data.store.ShowCharacterListStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.data.store.ThemeModeStore
 import kotlin.time.Duration
@@ -56,6 +57,7 @@ internal class SettingsSnapshotter(
   @MediaButtonDoubleClickHandlerStore mediaDoubleClick: DataStore<MediaButtonClickAction>,
   @MediaButtonTripleClickHandlerStore mediaTripleClick: DataStore<MediaButtonClickAction>,
   @PlaybackToolbarActionsStore playbackToolbarActions: DataStore<Set<PlaybackToolbarAction>>,
+  @ShowCharacterListStore showCharacterList: DataStore<Boolean>,
   @GlobalVolumeGainStore globalVolumeGain: DataStore<Float?>,
   @ExperimentalPlaybackPersistenceStore experimentalPersistence: DataStore<Boolean>,
   @IgnoreFileTagsStore ignoreFileTags: DataStore<Boolean>,
@@ -87,6 +89,7 @@ internal class SettingsSnapshotter(
     Entry("mediaButtonDoubleClick", mediaDoubleClick, MediaButtonClickAction.serializer()),
     Entry("mediaButtonTripleClick", mediaTripleClick, MediaButtonClickAction.serializer()),
     Entry("playbackToolbarActions", playbackToolbarActions, SetSerializer(PlaybackToolbarAction.serializer())),
+    Entry("showCharacterList", showCharacterList, Boolean.serializer()),
     Entry("globalVolumeGain", globalVolumeGain, Float.serializer().nullable),
     Entry("experimentalPlaybackPersistence", experimentalPersistence, Boolean.serializer()),
     Entry("ignoreFileTags", ignoreFileTags, Boolean.serializer()),

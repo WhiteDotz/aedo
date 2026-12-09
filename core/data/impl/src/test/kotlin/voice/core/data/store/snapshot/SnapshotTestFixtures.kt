@@ -31,6 +31,7 @@ internal fun testSettingsSnapshotter(): SettingsSnapshotter = SettingsSnapshotte
   mediaDoubleClick = MemoryDataStore(MediaButtonClickAction.NONE),
   mediaTripleClick = MemoryDataStore(MediaButtonClickAction.NONE),
   playbackToolbarActions = MemoryDataStore(PlaybackToolbarAction.DEFAULT),
+  showCharacterList = MemoryDataStore(false),
   globalVolumeGain = MemoryDataStore(null),
   experimentalPersistence = MemoryDataStore(false),
   ignoreFileTags = MemoryDataStore(false),

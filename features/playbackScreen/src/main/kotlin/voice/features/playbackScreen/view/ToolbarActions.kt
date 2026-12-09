@@ -17,9 +17,14 @@ internal data class ToolbarActions(
 internal fun partitionToolbarActions(
   pinnedActions: Set<PlaybackToolbarAction>,
   chapterFixAvailable: Boolean,
+  characterListEnabled: Boolean = true,
 ): ToolbarActions {
   val available = PlaybackToolbarAction.entries.filter { action ->
-    action != PlaybackToolbarAction.CHAPTER_FIX || chapterFixAvailable
+    when (action) {
+      PlaybackToolbarAction.CHAPTER_FIX -> chapterFixAvailable
+      PlaybackToolbarAction.CHARACTER_LIST -> characterListEnabled
+      else -> true
+    }
   }
   val pinned = available.filter { it in pinnedActions }.take(PlaybackToolbarAction.MAX_PINNED)
   return ToolbarActions(

@@ -306,6 +306,30 @@ private fun Settings(
               currentAction = viewState.mediaButtonTripleClickAction,
               onClick = listener::onMediaButtonTripleClickRowClick,
             )
+            SettingsDivider()
+            ListItem(
+              modifier = Modifier.toggleable(
+                value = viewState.showCharacterList,
+                role = Role.Switch,
+                onValueChange = listener::setShowCharacterList,
+              ),
+              colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+              leadingContent = {
+                Icon(Icons.Outlined.Person, contentDescription = null)
+              },
+              headlineContent = {
+                Text(stringResource(StringsR.string.pref_show_character_list))
+              },
+              supportingContent = {
+                Text(stringResource(StringsR.string.pref_show_character_list_summary))
+              },
+              trailingContent = {
+                Switch(
+                  checked = viewState.showCharacterList,
+                  onCheckedChange = null,
+                )
+              },
+            )
           }
         }
       }

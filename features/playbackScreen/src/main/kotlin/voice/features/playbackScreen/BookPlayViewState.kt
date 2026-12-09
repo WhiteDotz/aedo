@@ -28,6 +28,8 @@ data class BookPlayViewState(
   val timerFraction: Float? = null,
   /** How far the skip buttons jump; shown on them so the gesture stops being a guess. */
   val seekSeconds: Int = 20,
+  /** Whether the user enabled the character list button in settings. */
+  val showCharacterList: Boolean = false,
 ) {
 
   sealed interface SleepTimerViewState {

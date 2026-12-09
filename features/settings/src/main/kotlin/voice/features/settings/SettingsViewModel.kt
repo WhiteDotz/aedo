@@ -37,6 +37,7 @@ import voice.core.data.store.LockscreenSliderModeStore
 import voice.core.data.store.MediaButtonDoubleClickHandlerStore
 import voice.core.data.store.MediaButtonTripleClickHandlerStore
 import voice.core.data.store.SeekTimeStore
+import voice.core.data.store.ShowCharacterListStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.data.store.ThemeModeStore
 import voice.core.featureflag.FeatureFlag
@@ -85,6 +86,8 @@ class SettingsViewModel(
   private val experimentalPlaybackPersistenceStore: DataStore<Boolean>,
   @IgnoreFileTagsStore
   private val ignoreFileTagsStore: DataStore<Boolean>,
+  @ShowCharacterListStore
+  private val showCharacterListStore: DataStore<Boolean>,
   private val mediaScanTrigger: MediaScanTrigger,
   private val remoteSources: RemoteSourceRepo,
   private val knockDetector: KnockDetector,
@@ -131,6 +134,7 @@ class SettingsViewModel(
       initial = false,
     )
     val ignoreFileTags by remember { ignoreFileTagsStore.data }.collectAsState(initial = false)
+    val showCharacterList by remember { showCharacterListStore.data }.collectAsState(initial = false)
     val fadeOut by remember { fadeOutStore.data }.collectAsState(initial = 10.seconds)
     return SettingsViewState(
       themeMode = themeMode,
@@ -168,6 +172,7 @@ class SettingsViewModel(
         knockThresholdLevel = autoSleepTimer.knockThresholdLevel,
       ),
       ignoreFileTags = ignoreFileTags,
+      showCharacterList = showCharacterList,
     )
   }
 
@@ -498,6 +503,12 @@ class SettingsViewModel(
       // forceReParse re-derives chapter names per book during the scan; no global chapter wipe,
       // so a scan that can't read files (e.g. a dropped permission) won't blank the library.
       mediaScanTrigger.scan(restartIfScanning = true, forceReParse = true)
+    }
+  }
+
+  override fun setShowCharacterList(enabled: Boolean) {
+    scope.launch {
+      showCharacterListStore.updateData { enabled }
     }
   }
 }

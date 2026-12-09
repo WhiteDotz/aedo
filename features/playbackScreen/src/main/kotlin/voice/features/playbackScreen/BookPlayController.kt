@@ -150,6 +150,7 @@ fun BookPlayScreen(
           pinnedActions = viewState.toolbarActions,
           onActionToggle = viewModel::setToolbarAction,
           onDismiss = viewModel::dismissDialog,
+          characterListEnabled = viewState.showCharacterList,
         )
       }
       is BookPlayDialogViewState.SleepResume -> {

@@ -41,6 +41,7 @@ import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.GlobalVolumeGainStore
 import voice.core.data.store.PlaybackToolbarActionsStore
 import voice.core.data.store.SeekTimeStore
+import voice.core.data.store.ShowCharacterListStore
 import voice.core.data.store.SleepStopStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.data.store.SleepTimerStartStore
@@ -94,6 +95,8 @@ class BookPlayViewModel(
   private val seekTimeStore: DataStore<Int>,
   @PlaybackToolbarActionsStore
   private val toolbarActionsStore: DataStore<Set<PlaybackToolbarAction>>,
+  @ShowCharacterListStore
+  private val showCharacterListStore: DataStore<Boolean>,
   @GlobalVolumeGainStore
   private val globalVolumeGainStore: DataStore<Float?>,
   private val folderSync: FolderSync,
@@ -223,6 +226,7 @@ class BookPlayViewModel(
     // Held until the store answers so a customised toolbar never flashes the default set first.
     val toolbarActions = remember { toolbarActionsStore.data }.collectAsState(initial = null).value
       ?: return null
+    val showCharacterList by remember { showCharacterListStore.data }.collectAsState(initial = false)
 
     val currentMark = book.currentChapter.markForPosition(book.content.positionInChapter)
     val positionInCurrentMark = if (isPlaying && currentMark.durationMs > 0) {
@@ -277,6 +281,7 @@ class BookPlayViewModel(
       listenedFraction = listenedFraction,
       timerFraction = timerFraction,
       seekSeconds = seekSeconds,
+      showCharacterList = showCharacterList,
     )
   }
 

@@ -444,6 +444,8 @@
     <string name="sleep_resume_restart">Back to where I set the timer</string>
     <string name="sleep_resume_unknown_chapter">the last chapter</string>
     <string name="pref_ignore_file_tags">Use folder names instead of file tags</string>
+    <string name="pref_show_character_list">Show character list</string>
+    <string name="pref_show_character_list_summary">Display the character list button in the player</string>
     <string name="pref_ignore_file_tags_info">Derives book and chapter names from the directory and file names, ignoring embedded ID3/metadata tags. Cover art from folder images is still used. Duration and chapter navigation marks are always read. Toggling this re-scans your library and updates existing books.</string>
     <string name="pref_ignore_file_tags_more_info">More information about using folder and file names</string>
     <string name="experimental">Experimental</string>
