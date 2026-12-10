@@ -89,7 +89,18 @@ internal sealed interface BookPlayDialogViewState {
     val chapterName: String?,
     /** When the tail began — roughly when the listener fell asleep. */
     val asleepAtEpochMillis: Long,
-  ) : BookPlayDialogViewState
+    /** Deduplicated starts armed during that night's chain, in chronological order. */
+    val starts: List<StartOption> = emptyList(),
+  ) : BookPlayDialogViewState {
+
+    data class StartOption(
+      val chapterId: ChapterId,
+      val chapterName: String?,
+      val positionMs: Long,
+      val armedMinutes: Int,
+      val atEpochMillis: Long,
+    )
+  }
 
   data object ToolbarActions : BookPlayDialogViewState
 }

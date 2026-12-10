@@ -85,4 +85,10 @@
   <exclude
     domain="file"
     path="datastore/sleepTimerStart.tmp" />
+  <exclude
+    domain="file"
+    path="datastore/sleepTimerChain" />
+  <exclude
+    domain="file"
+    path="datastore/sleepTimerChain.tmp" />
 </full-backup-content>

@@ -523,7 +523,10 @@
     <string name="sleep_resume_message">El temporizador se detuvo en %1$s de %2$s. El último tramo sonó mientras probablemente dormías.</string>
     <string name="sleep_resume_keep">Escuché todo</string>
     <string name="sleep_resume_floor">Volver a donde estaba despierto</string>
-    <string name="sleep_resume_restart">Volver a donde puse el temporizador</string>
+    <string name="sleep_resume_starts_heading">Volver a un arranque</string>
+    <string name="sleep_resume_start_item">%1$s · %2$s (%3$d min)</string>
+    <string name="sleep_resume_start_item_no_duration">%1$s · %2$s</string>
+    <string name="sleep_resume_book_start">Empezar el libro</string>
     <string name="sleep_resume_unknown_chapter">el último capítulo</string>
     <string name="pref_ignore_file_tags">Usar los nombres de las carpetas en lugar de las etiquetas de los archivos</string>
     <string name="pref_show_character_list">Mostrar lista de personajes</string>

@@ -173,6 +173,7 @@ class BackupRulesTest {
       "datastore/openListeningSession",
       "datastore/sleepStop",
       "datastore/sleepTimerStart",
+      "datastore/sleepTimerChain",
     )
   }
 }

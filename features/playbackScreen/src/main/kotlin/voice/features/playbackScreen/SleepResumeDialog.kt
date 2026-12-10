@@ -1,12 +1,12 @@
 package voice.features.playbackScreen
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,9 +28,9 @@ import java.util.Locale
 import voice.core.strings.R as StringsR
 
 /**
- * The morning after: the tail of the sleep timer played but was never counted, so the listener has to say what
- * really happened. Three answers, each one a different place in the book, stacked and the same width — the old
- * confirm/dismiss pair put a long action next to a short one and read as one row of scattered words.
+ * The morning after: the tail of the sleep timer played but was never counted, so the listener
+ * chooses where to continue. "Keep all progress" and "Start book over" stay as first-class actions,
+ * and every distinct timer start from that night's chain is listed so the listener can pick one.
  */
 @Composable
 internal fun SleepResumeDialog(
@@ -45,7 +45,11 @@ internal fun SleepResumeDialog(
       tonalElevation = 6.dp,
       color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-      Column(Modifier.padding(24.dp)) {
+      Column(
+        modifier = Modifier
+          .verticalScroll(rememberScrollState())
+          .padding(24.dp),
+      ) {
         Text(
           text = stringResource(StringsR.string.sleep_resume_title),
           style = MaterialTheme.typography.headlineSmall,
@@ -73,19 +77,52 @@ internal fun SleepResumeDialog(
         ) {
           Text(stringResource(StringsR.string.sleep_resume_keep), Modifier.padding(vertical = 4.dp))
         }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-          onClick = { viewModel.restartAfterSleep(dialogState) },
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Text(stringResource(StringsR.string.sleep_resume_restart), Modifier.padding(vertical = 4.dp))
+        if (dialogState.starts.isNotEmpty()) {
+          Spacer(Modifier.height(12.dp))
+          Text(
+            text = stringResource(StringsR.string.sleep_resume_starts_heading),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(Modifier.height(8.dp))
+          dialogState.starts.forEach { start ->
+            val label = if (start.armedMinutes > 0) {
+              stringResource(
+                StringsR.string.sleep_resume_start_item,
+                timeOfDay(start.atEpochMillis),
+                formatTime(start.positionMs),
+                start.armedMinutes,
+              )
+            } else {
+              stringResource(
+                StringsR.string.sleep_resume_start_item_no_duration,
+                timeOfDay(start.atEpochMillis),
+                formatTime(start.positionMs),
+              )
+            }
+            OutlinedButton(
+              onClick = { viewModel.restoreSleepStart(start) },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(label, Modifier.padding(vertical = 4.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+          }
+        } else {
+          Spacer(Modifier.height(8.dp))
         }
-        Spacer(Modifier.height(8.dp))
         OutlinedButton(
           onClick = { viewModel.goBackToSleepFloor(dialogState) },
           modifier = Modifier.fillMaxWidth(),
         ) {
           Text(stringResource(StringsR.string.sleep_resume_floor), Modifier.padding(vertical = 4.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+          onClick = viewModel::restartBookAfterSleep,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(stringResource(StringsR.string.sleep_resume_book_start), Modifier.padding(vertical = 4.dp))
         }
         Spacer(Modifier.height(4.dp))
         TextButton(

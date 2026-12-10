@@ -24,7 +24,6 @@ import voice.core.common.RetainedViewModel
 import voice.core.common.resolveChapterName
 import voice.core.data.Book
 import voice.core.data.BookId
-import voice.core.data.ChapterId
 import voice.core.data.ListeningEventType
 import voice.core.data.PlaybackToolbarAction
 import voice.core.data.byMarkKey
@@ -35,6 +34,7 @@ import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.repo.ChapterNameOverrideRepo
 import voice.core.data.sleeptimer.SleepStop
+import voice.core.data.sleeptimer.SleepTimerChain
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.sleeptimer.SleepTimerStart
 import voice.core.data.store.CurrentBookStore
@@ -43,8 +43,8 @@ import voice.core.data.store.PlaybackToolbarActionsStore
 import voice.core.data.store.SeekTimeStore
 import voice.core.data.store.ShowCharacterListStore
 import voice.core.data.store.SleepStopStore
+import voice.core.data.store.SleepTimerChainStore
 import voice.core.data.store.SleepTimerPreferenceStore
-import voice.core.data.store.SleepTimerStartStore
 import voice.core.foldersync.FolderSync
 import voice.core.foldersync.PendingTakeOver
 import voice.core.logging.api.Logger
@@ -64,6 +64,7 @@ import voice.features.playbackScreen.batteryOptimization.BatteryOptimization
 import voice.features.sleepTimer.SleepTimerViewState
 import voice.navigation.Destination
 import voice.navigation.Navigator
+import java.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -89,8 +90,8 @@ class BookPlayViewModel(
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
   @SleepStopStore
   private val sleepStopStore: DataStore<SleepStop?>,
-  @SleepTimerStartStore
-  private val sleepTimerStartStore: DataStore<SleepTimerStart?>,
+  @SleepTimerChainStore
+  private val sleepTimerChainStore: DataStore<SleepTimerChain>,
   @SeekTimeStore
   private val seekTimeStore: DataStore<Int>,
   @PlaybackToolbarActionsStore
@@ -100,6 +101,7 @@ class BookPlayViewModel(
   @GlobalVolumeGainStore
   private val globalVolumeGainStore: DataStore<Float?>,
   private val folderSync: FolderSync,
+  private val clock: Clock,
   @Assisted
   private val bookId: BookId,
 ) : RetainedViewModel(MainScope(dispatcherProvider)) {
@@ -158,49 +160,80 @@ class BookPlayViewModel(
    * later: opening the book again at 2 a.m. is not a "good morning".
    */
   private suspend fun askAboutLastSleep() {
-    val stop = sleepStopStore.data.first() ?: return
+    val now = clock.millis()
+    val stop = sleepStopStore.data.first()
+    if (stop == null) {
+      // A new day started without a pending morning dialog: close any stale chain from yesterday.
+      val chain = sleepTimerChainStore.data.first()
+      if (chain.isStaleAt(now)) {
+        sleepTimerChainStore.updateData { SleepTimerChain.EMPTY }
+      }
+      return
+    }
     if (stop.bookId != bookId.value) return
-    if (System.currentTimeMillis() - stop.atEpochMillis < SLEEP_RESUME_MIN_AGE_MS) return
+    if (now - stop.atEpochMillis < SLEEP_RESUME_MIN_AGE_MS) return
     val book = bookRepository.get(bookId) ?: return
     val chapter = book.chapters.firstOrNull { it.id.value == stop.chapterId } ?: return
+    val chapterById = book.chapters.associateBy { it.id.value }
+    val starts = sleepTimerChainStore.data.first()
+      .forBook(bookId.value)
+      .mapNotNull { saved ->
+        val startChapter = chapterById[saved.chapterId] ?: return@mapNotNull null
+        BookPlayDialogViewState.SleepResume.StartOption(
+          chapterId = startChapter.id,
+          chapterName = startChapter.name,
+          positionMs = saved.positionMs,
+          armedMinutes = saved.armedMinutes,
+          atEpochMillis = saved.atEpochMillis,
+        )
+      }
     _dialogState.value = BookPlayDialogViewState.SleepResume(
       chapterId = chapter.id,
       floorPositionMs = stop.floorPositionMs,
       chapterName = chapter.name,
       asleepAtEpochMillis = stop.atEpochMillis,
+      starts = starts,
     )
   }
 
-  /** "I heard it all": the audio keeps the place it actually reached. */
+  /** "I heard it all": the audio keeps the place it actually reached, and the night's chain closes. */
   internal fun keepSleepProgress() {
-    scope.launch { sleepStopStore.updateData { null } }
+    clearSleepResumeState()
     dismissDialog()
   }
 
-  /** "Back to my last awake spot": undo the tail nobody remembers hearing. */
+  /** "Back to my last awake spot": undo the tail nobody remembers hearing, and close the chain. */
   internal fun goBackToSleepFloor(dialog: BookPlayDialogViewState.SleepResume) {
     player.setPosition(time = dialog.floorPositionMs, id = dialog.chapterId)
-    scope.launch { sleepStopStore.updateData { null } }
+    clearSleepResumeState()
     dismissDialog()
   }
 
-  /**
-   * "Start over": back to the place where the timer was armed, not to page one — the listener chose to fall asleep
-   * there, and a night of drifting is not a listen. Falls back to the floor of the tail when the arm point was lost
-   * (an automatic timer, a restored backup).
-   */
-  internal fun restartAfterSleep(dialog: BookPlayDialogViewState.SleepResume) {
+  /** Returns to a specific timer start chosen from the night's chain, and closes the chain. */
+  internal fun restoreSleepStart(start: BookPlayDialogViewState.SleepResume.StartOption) {
+    player.setPosition(time = start.positionMs, id = start.chapterId)
+    clearSleepResumeState()
+    dismissDialog()
+  }
+
+  /** "Start book over": returns to the very beginning of the book and closes the night's chain. */
+  internal fun restartBookAfterSleep() {
     scope.launch {
-      val chapters = bookRepository.get(bookId)?.chapters.orEmpty()
-      val start = sleepTimerStartStore.data.first()
-        ?.takeIf { it.bookId == bookId.value }
-        ?.takeIf { saved -> chapters.any { it.id == ChapterId(saved.chapterId) } }
-      val chapterId = start?.let { ChapterId(it.chapterId) } ?: dialog.chapterId
-      player.setPosition(time = start?.positionMs ?: dialog.floorPositionMs, id = chapterId)
+      val firstChapter = bookRepository.get(bookId)?.chapters?.firstOrNull()
+      if (firstChapter != null) {
+        player.setPosition(time = 0L, id = firstChapter.id)
+      }
       sleepStopStore.updateData { null }
-      sleepTimerStartStore.updateData { null }
+      sleepTimerChainStore.updateData { SleepTimerChain.EMPTY }
     }
     dismissDialog()
+  }
+
+  private fun clearSleepResumeState() {
+    scope.launch {
+      sleepStopStore.updateData { null }
+      sleepTimerChainStore.updateData { SleepTimerChain.EMPTY }
+    }
   }
 
   @Composable
@@ -353,26 +386,26 @@ class BookPlayViewModel(
 
   fun onAcceptSleepTime(time: Int) {
     updateSleepTimeViewState {
-      rememberTimerStart()
+      rememberTimerStart(armedMinutes = time)
       sleepTimer.enable(TimedWithDuration(time.minutes))
       null
     }
   }
 
   /**
-   * The spot the listener was at when the timer was armed. The morning question offers it as "start over": it is
-   * neither the first page of the book nor the end of a tail nobody heard.
+   * Appends the current listening spot to the night's sleep-timer chain so the morning prompt can
+   * list every separate timer armed during the night and let the listener pick one.
    */
-  private suspend fun rememberTimerStart() {
+  private suspend fun rememberTimerStart(armedMinutes: Int) {
     val content = bookRepository.get(bookId)?.content ?: return
-    sleepTimerStartStore.updateData {
-      SleepTimerStart(
-        bookId = bookId.value,
-        chapterId = content.currentChapter.value,
-        positionMs = content.positionInChapter,
-        atEpochMillis = System.currentTimeMillis(),
-      )
-    }
+    val start = SleepTimerStart(
+      bookId = bookId.value,
+      chapterId = content.currentChapter.value,
+      positionMs = content.positionInChapter,
+      atEpochMillis = clock.millis(),
+      armedMinutes = armedMinutes,
+    )
+    sleepTimerChainStore.updateData { chain -> chain.recordStart(start) }
   }
 
   fun onAcceptSleepAtEndOfChapter() {
