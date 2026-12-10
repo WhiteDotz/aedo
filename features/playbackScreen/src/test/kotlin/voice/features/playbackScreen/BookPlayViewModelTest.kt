@@ -759,7 +759,7 @@ class BookPlayViewModelTest {
     morningVm.restoreSleepStart(resume.starts[1])
     advanceUntilIdle()
 
-    verify(exactly = 1) { player.setPosition(time = 4_000L, id = book.chapters[0].id) }
+    verify(exactly = 1) { player.setPosition(time = 4_000L, id = book.currentChapter.id) }
     stopStore.data.first() shouldBe null
     chainStore.data.first() shouldBe SleepTimerChain.EMPTY
   }
