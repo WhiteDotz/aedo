@@ -61,6 +61,8 @@ class SleepTimerImpl internal constructor(
   private var anchorRemaining: Duration = Duration.ZERO
   private var anchorRunning: Boolean = false
   private var activeFadeOutDuration: Duration = Duration.ZERO
+  private var activeFullDuration: Duration = Duration.ZERO
+  private var knockPrepared: Boolean = false
 
   /** Boundaries already counted by the CURRENT timer; cleared whenever a timer is armed or dropped. */
   private val countedBoundaries = mutableSetOf<String>()
@@ -97,9 +99,16 @@ class SleepTimerImpl internal constructor(
     val previous = currentRemaining()
     val extended = previous + extra
     anchorCountdown(extended, running = anchorRunning)
-    // Leaving the fade stretch: old enable()-based extension reset the volume to full; keep that.
+    activeFullDuration += extra
+    (lastMode as? SleepTimerMode.TimedWithDuration)?.let { lastMode = it.copy(duration = it.duration + extra) }
+    // Leaving the fade stretch: old enable()-based extension reset the volume to full and no longer
+    // needs the microphone prepared; releasing it here re-prepares it when fade-out starts again.
     if (previous < activeFadeOutDuration) {
       playerController.setVolume(1F)
+    }
+    if (knockPrepared && extended > activeFadeOutDuration) {
+      knockPrepared = false
+      knockDetector.release()
     }
     Logger.i("Temporizador de sueño extendido: $extra (quedan $extended)")
     _state.value = SleepTimerState.Enabled.WithDuration(extended)
@@ -126,6 +135,8 @@ class SleepTimerImpl internal constructor(
     lastMode = null
     anchorCountdown(Duration.ZERO, running = false)
     activeFadeOutDuration = Duration.ZERO
+    activeFullDuration = Duration.ZERO
+    knockPrepared = false
     countedBoundaries.clear()
     knockDetector.release()
     if (_state.value.enabled) {
@@ -162,6 +173,7 @@ class SleepTimerImpl internal constructor(
   private suspend fun startCountdown(duration: Duration) {
     Logger.d("startCountdown(duration=$duration)")
     anchorCountdown(duration)
+    activeFullDuration = duration
     var left = duration
     _state.value = SleepTimerState.Enabled.WithDuration(left)
     playerController.setVolume(1F)
@@ -175,7 +187,7 @@ class SleepTimerImpl internal constructor(
     // nobody heard. When the tail is empty (0 % or 0 min) nothing changes.
     val tail = preference.uncountedTail(duration)
     var tailStarted = false
-    var knockPrepared = false
+    knockPrepared = false
     progressGate.resumeCounting()
     if (tail >= duration && duration > Duration.ZERO) {
       tailStarted = true
@@ -199,9 +211,9 @@ class SleepTimerImpl internal constructor(
           return
         }
         if (autoResetEnabled) {
-          Logger.i("Playback resumed from pause — resetting sleep timer to $duration")
-          left = duration
-          anchorCountdown(duration)
+          Logger.i("Playback resumed from pause — resetting sleep timer to $activeFullDuration")
+          left = activeFullDuration
+          anchorCountdown(activeFullDuration)
           _state.value = SleepTimerState.Enabled.WithDuration(left)
           playerController.setVolume(1F)
           interval = 500.milliseconds

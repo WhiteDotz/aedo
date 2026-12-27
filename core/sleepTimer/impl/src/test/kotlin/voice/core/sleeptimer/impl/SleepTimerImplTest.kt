@@ -163,6 +163,42 @@ class SleepTimerImplTest {
   }
 
   @Test
+  fun `auto reset after an extension returns to the extended full duration`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(4200.milliseconds)
+    sleepTimer.extend(5.seconds)
+    advanceTimeBy(2.seconds)
+
+    playStateManager.playState = PlayStateManager.PlayState.Paused
+    advanceTimeBy(1.seconds)
+    playStateManager.playState = PlayStateManager.PlayState.Playing
+    runCurrent()
+
+    val state = sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+    ((state.leftDuration > 14.seconds) && (state.leftDuration <= 15.seconds)) shouldBe true
+  }
+
+  @Test
+  fun `extending out of fade-out releases the prepared knock detector`() = testScope.runTest {
+    fadeOutStore.updateData { 2.seconds }
+    sleepTimerPreferenceStore.updateData {
+      it.copy(shakeEnabled = false, knockEnabled = true, wakeWindowMinutes = 1)
+    }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(8.seconds)
+    runCurrent()
+    knockDetector.prepared shouldBe true
+
+    sleepTimer.extend(5.seconds)
+    knockDetector.prepared shouldBe false
+
+    // Fade-out starts again for the extended end (remaining hits 2s five seconds later).
+    advanceTimeBy(5.seconds)
+    runCurrent()
+    knockDetector.prepared shouldBe true
+  }
+
+  @Test
   fun `repeated extensions do not accumulate extra seconds`() = testScope.runTest {
     sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
     advanceTimeBy(4200.milliseconds)
