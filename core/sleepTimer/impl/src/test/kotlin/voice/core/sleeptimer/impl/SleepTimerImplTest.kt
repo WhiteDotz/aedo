@@ -37,6 +37,7 @@ import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerImpl
 import voice.core.sleeptimer.SleepTimerMode
 import voice.core.sleeptimer.SleepTimerState
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -118,12 +119,66 @@ class SleepTimerImplTest {
       knockDetector,
       fadeOutStore,
       dispatcherProvider,
-    )
+    ).also {
+      // Drive the monotonic countdown clock from the test scheduler's virtual time.
+      it.monotonicNanos = { testDispatcher.scheduler.currentTime * 1_000_000L }
+    }
   }
 
   @Test
   fun `initial state is disabled`() {
     sleepTimer.state.value shouldBe SleepTimerState.Disabled
+  }
+
+  @Test
+  fun `countdown finishes at the exact duration even when it is not a multiple of the tick`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(1234.milliseconds))
+
+    advanceTimeBy(1300.milliseconds)
+    runCurrent()
+
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+  }
+
+  @Test
+  fun `extending adds exactly the requested time to the real remaining time`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(4200.milliseconds)
+    runCurrent()
+    // Published state is still the 4.0s tick; the real remaining time is 5.8s.
+    sleepTimer.state.value shouldBe SleepTimerState.Enabled.WithDuration(6.seconds)
+
+    sleepTimer.extend(5.seconds)
+    sleepTimer.state.value shouldBe SleepTimerState.Enabled.WithDuration(10_800.milliseconds)
+
+    advanceTimeBy(10_700.milliseconds)
+    runCurrent()
+    sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+
+    advanceTimeBy(200.milliseconds)
+    runCurrent()
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+  }
+
+  @Test
+  fun `repeated extensions do not accumulate extra seconds`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(4200.milliseconds)
+    sleepTimer.extend(5.seconds)
+    advanceTimeBy(1100.milliseconds)
+    sleepTimer.extend(5.seconds)
+
+    // 10s - 4.2s + 5s - 1.1s + 5s = 14.7s left at t=5.3s, so it must end at t=20.0s.
+    advanceTimeBy(14_600.milliseconds)
+    runCurrent()
+    sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+
+    advanceTimeBy(200.milliseconds)
+    runCurrent()
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
   }
 
   @Test

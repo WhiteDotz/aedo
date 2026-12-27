@@ -23,10 +23,10 @@ import voice.core.logging.api.Logger
 import voice.core.playback.PlayerController
 import voice.core.playback.playstate.PlayStateManager
 import voice.core.playback.playstate.PlayStateManager.PlayState.Playing
-import kotlin.math.max
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 @SingleIn(AppScope::class)
@@ -50,6 +50,17 @@ class SleepTimerImpl internal constructor(
 
   private var job: Job? = null
   private var lastMode: SleepTimerMode? = null
+
+  /**
+   * Monotonic clock for the countdown. The remaining time is derived from an anchor plus elapsed
+   * wall time instead of subtracting nominal tick lengths, so delayed ticks do not make the timer
+   * finish late. Internal var so unit tests can drive it from the coroutine test scheduler.
+   */
+  internal var monotonicNanos: () -> Long = { System.nanoTime() }
+  private var anchorNanos: Long = 0L
+  private var anchorRemaining: Duration = Duration.ZERO
+  private var anchorRunning: Boolean = false
+  private var activeFadeOutDuration: Duration = Duration.ZERO
 
   /** Boundaries already counted by the CURRENT timer; cleared whenever a timer is armed or dropped. */
   private val countedBoundaries = mutableSetOf<String>()
@@ -80,10 +91,41 @@ class SleepTimerImpl internal constructor(
     }
   }
 
+  override fun extend(extra: Duration) {
+    if (_state.value !is SleepTimerState.Enabled.WithDuration) return
+    if (extra <= Duration.ZERO) return
+    val previous = currentRemaining()
+    val extended = previous + extra
+    anchorCountdown(extended, running = anchorRunning)
+    // Leaving the fade stretch: old enable()-based extension reset the volume to full; keep that.
+    if (previous < activeFadeOutDuration) {
+      playerController.setVolume(1F)
+    }
+    Logger.i("Temporizador de sueño extendido: $extra (quedan $extended)")
+    _state.value = SleepTimerState.Enabled.WithDuration(extended)
+  }
+
+  private fun anchorCountdown(
+    remaining: Duration,
+    running: Boolean = true,
+  ) {
+    anchorRemaining = remaining
+    anchorNanos = monotonicNanos()
+    anchorRunning = running
+  }
+
+  private fun currentRemaining(): Duration {
+    if (!anchorRunning) return anchorRemaining
+    val elapsed = (monotonicNanos() - anchorNanos).coerceAtLeast(0L).nanoseconds
+    return (anchorRemaining - elapsed).coerceAtLeast(Duration.ZERO)
+  }
+
   override fun disable() {
     job?.cancel()
     job = null
     lastMode = null
+    anchorCountdown(Duration.ZERO, running = false)
+    activeFadeOutDuration = Duration.ZERO
     countedBoundaries.clear()
     knockDetector.release()
     if (_state.value.enabled) {
@@ -119,12 +161,14 @@ class SleepTimerImpl internal constructor(
 
   private suspend fun startCountdown(duration: Duration) {
     Logger.d("startCountdown(duration=$duration)")
+    anchorCountdown(duration)
     var left = duration
     _state.value = SleepTimerState.Enabled.WithDuration(left)
     playerController.setVolume(1F)
 
     val preference = sleepTimerPreferenceStore.data.first()
     val fadeOutDuration = fadeOutStore.data.first()
+    activeFadeOutDuration = fadeOutDuration
     val autoResetEnabled = preference.autoResetEnabled
     // The last stretch of the timer plays but does not move the saved position: by then the
     // listener is probably asleep, and "where I am" would otherwise jump to the end of a timer
@@ -141,23 +185,31 @@ class SleepTimerImpl internal constructor(
 
     while (left > Duration.ZERO) {
       val wasPaused = playStateManager.playState != Playing
-      if (!suspendUntilPlaying()) {
-        // Nothing resumed for a long time: the user paused and stopped listening. Keeping the timer
-        // armed means it fires against the NEXT listening session — pause at 11pm, press play on
-        // the bus next morning, and playback stops 20 minutes into the commute.
-        Logger.i("Playback stayed paused for $STALE_PAUSE_TIMEOUT — disabling the sleep timer")
-        disable()
-        return
-      }
-      if (wasPaused && autoResetEnabled) {
-        Logger.i("Playback resumed from pause — resetting sleep timer to $duration")
-        left = duration
-        _state.value = SleepTimerState.Enabled.WithDuration(left)
-        playerController.setVolume(1F)
-        interval = 500.milliseconds
-        tailStarted = false
-        progressGate.resumeCounting()
-        continue
+      if (wasPaused) {
+        // Freeze the remaining time while paused; without re-anchoring, the paused stretch would
+        // still count against the timer.
+        left = currentRemaining()
+        anchorCountdown(left, running = false)
+        if (!suspendUntilPlaying()) {
+          // Nothing resumed for a long time: the user paused and stopped listening. Keeping the timer
+          // armed means it fires against the NEXT listening session — pause at 11pm, press play on
+          // the bus next morning, and playback stops 20 minutes into the commute.
+          Logger.i("Playback stayed paused for $STALE_PAUSE_TIMEOUT — disabling the sleep timer")
+          disable()
+          return
+        }
+        if (autoResetEnabled) {
+          Logger.i("Playback resumed from pause — resetting sleep timer to $duration")
+          left = duration
+          anchorCountdown(duration)
+          _state.value = SleepTimerState.Enabled.WithDuration(left)
+          playerController.setVolume(1F)
+          interval = 500.milliseconds
+          tailStarted = false
+          progressGate.resumeCounting()
+          continue
+        }
+        anchorCountdown(left)
       }
       if (!tailStarted && left <= tail) {
         tailStarted = true
@@ -171,11 +223,15 @@ class SleepTimerImpl internal constructor(
       if (left < fadeOutDuration) {
         interval = 200.milliseconds
         updateVolume(left, fadeOutDuration)
+      } else {
+        interval = 500.milliseconds
       }
-      delay(interval)
-      left = max((left - interval).inWholeMilliseconds, 0).milliseconds
+      delay(minOf(interval, left))
+      left = currentRemaining()
       _state.value = SleepTimerState.Enabled.WithDuration(left)
     }
+    anchorCountdown(Duration.ZERO, running = false)
+    activeFadeOutDuration = Duration.ZERO
     if (!knockPrepared) {
       prepareKnockListener(preference)
     }

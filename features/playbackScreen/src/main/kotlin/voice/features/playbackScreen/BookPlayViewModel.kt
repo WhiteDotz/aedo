@@ -640,9 +640,7 @@ class BookPlayViewModel(
   }
 
   fun extendSleepTimer(extraMinutes: Int) {
-    val left = (sleepTimer.state.value as? SleepTimerState.Enabled.WithDuration)?.leftDuration
-      ?: return
-    sleepTimer.enable(TimedWithDuration(left + extraMinutes.minutes))
+    sleepTimer.extend(extraMinutes.minutes)
     dismissDialog()
   }
 
