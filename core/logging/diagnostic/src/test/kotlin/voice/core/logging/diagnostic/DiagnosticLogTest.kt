@@ -100,7 +100,9 @@ class DiagnosticLogTest {
     val log = createLog()
     repeat(4_000) { index ->
       log.event("Evento número $index con texto de relleno para superar el límite rápido")
+      if (index % 256 == 255) log.flush()
     }
+    log.flush()
 
     val size = logFile.length()
     assertTrue("log should stay bounded, was $size bytes", size <= 300L * 1024 + 1_000)
