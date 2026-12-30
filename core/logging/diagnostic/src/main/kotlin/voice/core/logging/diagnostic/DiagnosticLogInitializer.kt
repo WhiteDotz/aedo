@@ -56,6 +56,8 @@ private class DiagnosticUncaughtExceptionHandler(
         severity = "ERROR",
         message = "Excepción no capturada en el hilo ${thread.name}:\n$sw",
       )
+      // logging is asynchronous now: wait for the writer before the process dies
+      diagnosticLog.flush()
     } catch (_: Exception) {
       // fall through to the delegate
     }

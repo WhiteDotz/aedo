@@ -71,10 +71,11 @@ class WidgetUpdater(
    */
   suspend fun updateNow() {
     updateMutex.withLock {
+      val ids = appWidgetManager.getAppWidgetIds(ComponentName(context, BaseWidgetProvider::class.java))
+      if (ids.isEmpty()) return
       val book = currentBookStore.data.first()?.let { currentBookResolver.book(it) }
       val seekSeconds = seekTimeStore.data.first()
       val chapterName = book?.let { resolveCurrentChapterName(it) }
-      val ids = appWidgetManager.getAppWidgetIds(ComponentName(context, BaseWidgetProvider::class.java))
       for (widgetId in ids) {
         val alpha = configStore.getAlpha(widgetId)
         val scale = configStore.getTextScale(widgetId)

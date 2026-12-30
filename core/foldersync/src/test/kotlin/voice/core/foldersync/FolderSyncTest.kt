@@ -8,12 +8,15 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import voice.core.common.DispatcherProvider
@@ -26,6 +29,7 @@ import voice.core.data.folders.DocumentFileWithUri
 import voice.core.data.folders.FolderType
 import voice.core.data.remote.RemoteSource
 import voice.core.data.repo.BookmarkRepo
+import voice.core.data.repo.ListeningSessionRepo
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.syncKey
 import voice.core.playback.PlayerController
@@ -34,6 +38,7 @@ import voice.core.scanner.MediaScanTrigger
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -540,21 +545,119 @@ class FolderSyncTest {
   }
 
   @Test
-  fun `a failed remote write marks the scope pending and retries on the next sync`() = scope.runTest {
+  fun `a failed remote write marks the scope pending and retries after its backoff`() = scope.runTest {
     downloadsOnly()
     val book = downloadedBook(currentFile = 1, position = 3000, lastPlayedAt = 2000)
     val remote = SyncScope.Remote("src1", "ana")
     coEvery { syncStore.write(remote, any(), any()) } throws IOException("down") andThen Unit
-    val folderSync = folderSync(MemoryBookRepository(book), profile = "ana", sources = listOf(source("src1")))
+    val clock = MutableClock(NOW)
+    val folderSync = folderSync(
+      repo = MemoryBookRepository(book),
+      profile = "ana",
+      sources = listOf(source("src1")),
+      clock = clock,
+    )
 
     folderSync.sync()
     assertEquals(true, folderSync.status.value[remote]?.pending)
     assertEquals("down", folderSync.status.value[remote]?.lastError)
 
+    // an emission right away must not hammer a server that just failed
+    folderSync.sync()
+    coVerify(exactly = 1) { syncStore.write(remote, any(), any()) }
+
+    clock.now += 31_000
     folderSync.sync()
     assertEquals(false, folderSync.status.value[remote]?.pending)
-    assertEquals(Instant.ofEpochMilli(NOW), folderSync.status.value[remote]?.lastSuccessAt)
+    assertEquals(Instant.ofEpochMilli(NOW + 31_000), folderSync.status.value[remote]?.lastSuccessAt)
     coVerify(exactly = 2) { syncStore.write(remote, any(), any()) }
+  }
+
+  @Test
+  fun `remote scopes are skipped without a validated network`() = scope.runTest {
+    downloadsOnly()
+    val book = downloadedBook(currentFile = 1, position = 3000, lastPlayedAt = 2000)
+    val remote = SyncScope.Remote("src1", "ana")
+    coEvery { syncStore.write(remote, any(), any()) } returns Unit
+    val folderSync = folderSync(
+      repo = MemoryBookRepository(book),
+      profile = "ana",
+      sources = listOf(source("src1")),
+      networkGate = SyncNetworkGate { false },
+    )
+
+    folderSync.sync()
+
+    coVerify(exactly = 0) { syncStore.read(remote) }
+    coVerify(exactly = 0) { syncStore.write(remote, any(), any()) }
+  }
+
+  @Test
+  fun `a sync already in flight absorbs another request`() = scope.runTest {
+    val book = book(lastPlayedAt = 2000)
+    val entered = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+    coEvery { syncStore.read(SyncScope.Folder(folder())) } coAnswers {
+      entered.complete(Unit)
+      release.await()
+      emptyMap()
+    }
+    val folderSync = folderSync(MemoryBookRepository(book))
+
+    val first = launch { folderSync.sync() }
+    runCurrent()
+    entered.await()
+    folderSync.requestSync()
+    runCurrent()
+    release.complete(Unit)
+    first.join()
+
+    coVerify(exactly = 1) { syncStore.read(SyncScope.Folder(folder())) }
+  }
+
+  @Test
+  fun `a failed scope waits for its backoff before retrying`() = scope.runTest {
+    val book = book(lastPlayedAt = 2000)
+    coEvery { syncStore.read(SyncScope.Folder(folder())) } throws IOException("down")
+    val clock = MutableClock(NOW)
+    val folderSync = folderSync(MemoryBookRepository(book), clock = clock)
+
+    folderSync.sync()
+    folderSync.sync()
+    coVerify(exactly = 1) { syncStore.read(SyncScope.Folder(folder())) }
+
+    clock.now += 31_000
+    folderSync.sync()
+    coVerify(exactly = 2) { syncStore.read(SyncScope.Folder(folder())) }
+  }
+
+  @Test
+  fun `bookmarks and sessions are loaded once for every scope in a sync`() = scope.runTest {
+    val firstBook = book(tree = "primary:Audiobooks", path = "One", lastPlayedAt = 2000)
+    val secondBook = book(tree = "primary:Other", path = "Two", lastPlayedAt = 2000)
+    every { audiobookFolders.all() } returns flowOf(
+      mapOf(
+        FolderType.Root to listOf(
+          DocumentFileWithUri(documentFile = mockk(), uri = folder("primary:Audiobooks")),
+          DocumentFileWithUri(documentFile = mockk(), uri = folder("primary:Other")),
+        ),
+      ),
+    )
+    val bookmarkRepo = spyk(MemoryBookmarkRepo())
+    val listeningSessionRepo = mockk<ListeningSessionRepo> {
+      every { allSessions() } returns MutableStateFlow<List<ListeningSession>>(emptyList())
+    }
+    coEvery { syncStore.write(any(), any(), any()) } returns Unit
+    val folderSync = folderSync(
+      repo = MemoryBookRepository(firstBook, secondBook),
+      bookmarkRepo = bookmarkRepo,
+      listeningSessionRepo = listeningSessionRepo,
+    )
+
+    folderSync.sync()
+
+    verify(exactly = 1) { bookmarkRepo.flow() }
+    verify(exactly = 1) { listeningSessionRepo.allSessions() }
   }
 
   private fun otherDevice(
@@ -580,6 +683,9 @@ class FolderSyncTest {
     profile: String? = null,
     sources: List<RemoteSource> = emptyList(),
     sessions: MutableStateFlow<List<ListeningSession>> = MutableStateFlow(emptyList()),
+    listeningSessionRepo: ListeningSessionRepo = mockk { every { allSessions() } returns sessions },
+    networkGate: SyncNetworkGate = SyncNetworkGate { true },
+    clock: Clock = Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC),
   ): FolderSync {
     val dispatcher = StandardTestDispatcher(testScheduler)
     val remoteSources = mockk<RemoteSourceRepo> {
@@ -596,14 +702,24 @@ class FolderSyncTest {
       playStateManager = playStateManager,
       mediaScanTrigger = mediaScanTrigger,
       remoteSources = remoteSources,
-      listeningSessionRepo = mockk { every { allSessions() } returns sessions },
+      listeningSessionRepo = listeningSessionRepo,
       currentBookStore = currentBookStore,
       profileStore = MemoryDataStore(profile),
       deviceLabelStore = MemoryDataStore("Pixel"),
-      clock = Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC),
+      clock = clock,
       dispatcherProvider = DispatcherProvider(main = dispatcher, io = dispatcher, mainImmediate = dispatcher),
-    )
+    ).also { it.networkGate = networkGate }
   }
 }
 
 private const val NOW = 5000L
+
+private class MutableClock(var now: Long) : Clock() {
+  override fun getZone(): ZoneId = ZoneOffset.UTC
+
+  override fun withZone(zone: ZoneId): Clock = this
+
+  override fun instant(): Instant = Instant.ofEpochMilli(now)
+
+  override fun millis(): Long = now
+}

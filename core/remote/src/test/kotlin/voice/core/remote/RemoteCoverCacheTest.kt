@@ -8,8 +8,11 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -28,6 +31,8 @@ import voice.core.data.repo.RemoteSourceRepo
 import voice.core.remote.webdav.WebDavClient
 import voice.core.remote.webdav.WebDavCredentials
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 /** The artwork the library shows for a book that is still on the server. */
 @RunWith(AndroidJUnit4::class)
@@ -54,7 +59,7 @@ class RemoteCoverCacheTest {
     coverVersion = "1000-1700000000000",
     seenAt = Instant.EPOCH,
   )
-  private val requests = mutableListOf<RecordedRequest>()
+  private val requests = CopyOnWriteArrayList<RecordedRequest>()
   private var served = ByteArray(0)
 
   @Before
@@ -220,6 +225,88 @@ class RemoteCoverCacheTest {
     cache.ensureAll()
 
     cache.fileFor(book)?.readBytes() shouldBe JPEG
+  }
+
+  @Test
+  fun `two callers asking for the same cover at once fetch it once`() = runTest {
+    served = JPEG
+    server.dispatcher = slowJpegDispatcher()
+
+    val first = async(Dispatchers.IO) { cache.fetchIfMissing(source, book, null) }
+    awaitCondition { requests.isNotEmpty() }
+    val second = async(Dispatchers.IO) { cache.fetchIfMissing(source, book, null) }
+    withContext(Dispatchers.IO) { Thread.sleep(150) }
+    requests.size shouldBe 1
+
+    first.await() shouldBe true
+    second.await() shouldBe false
+    requests.size shouldBe 1
+  }
+
+  @Test
+  fun `concurrent ensureAll calls share a single fetch`() = runTest {
+    served = JPEG
+    server.dispatcher = slowJpegDispatcher()
+
+    val first = async(Dispatchers.IO) { cache.ensureAll() }
+    awaitCondition { requests.isNotEmpty() }
+    val second = async(Dispatchers.IO) { cache.ensureAll() }
+    withContext(Dispatchers.IO) { Thread.sleep(150) }
+    requests.size shouldBe 1
+
+    first.await()
+    second.await()
+    requests.size shouldBe 1
+    cache.fileFor(book)!!.readBytes() shouldBe JPEG
+  }
+
+  @Test
+  fun `a book with no artwork is not fetched again for its version`() = runTest {
+    served = m4b(artwork = null)
+    val inContainer = book.copy(
+      coverPath = null,
+      coverVersion = null,
+      files = listOf(RemoteFile("El túnel.m4b", served.size.toLong(), 1_700_000_000_000)),
+    )
+    coEvery { books.flow("src1") } returns flowOf(listOf(inContainer))
+
+    cache.fetchIfMissing(source, inContainer, null) shouldBe false
+    val requestsAfterFirst = requests.size
+    (requestsAfterFirst > 0) shouldBe true
+    cache.fetchIfMissing(source, inContainer, null) shouldBe false
+    requests.size shouldBe requestsAfterFirst
+
+    cache.ensureAll()
+    requests.size shouldBe requestsAfterFirst
+
+    val updated = inContainer.copy(
+      files = listOf(RemoteFile("El túnel.m4b", served.size.toLong(), 1_700_000_000_001)),
+    )
+    coEvery { books.flow("src1") } returns flowOf(listOf(updated))
+    cache.ensureAll()
+    (requests.size > requestsAfterFirst) shouldBe true
+  }
+
+  private fun slowJpegDispatcher(): Dispatcher = object : Dispatcher() {
+    override fun dispatch(request: RecordedRequest): MockResponse {
+      requests += request
+      return MockResponse.Builder()
+        .code(200)
+        .headersDelay(300, TimeUnit.MILLISECONDS)
+        .body(Buffer().write(served))
+        .build()
+    }
+  }
+
+  private fun awaitCondition(
+    timeoutMs: Long = 5_000,
+    condition: () -> Boolean,
+  ) {
+    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+    while (!condition()) {
+      if (System.nanoTime() > deadline) throw AssertionError("Timed out waiting for the server")
+      Thread.sleep(10)
+    }
   }
 
   private companion object {

@@ -162,6 +162,7 @@ internal class WebDavByteSource(
   private val client: WebDavClient,
   private val url: HttpUrl,
   private val credentials: WebDavCredentials?,
+  private val onReadFailure: () -> Unit = {},
 ) : ByteSource {
 
   override suspend fun read(
@@ -169,20 +170,25 @@ internal class WebDavByteSource(
     length: Int,
   ): ByteArray? = withContext(Dispatchers.IO) {
     if (length <= 0) return@withContext ByteArray(0)
-    client.getRange(url, credentials, from = offset, to = offset + length - 1).use { response ->
-      // a server that ignores the range answers the whole file from byte zero: reading it to reach the end of a
-      // one gigabyte book is exactly the download this feature avoids
-      if (offset > 0 && response.code != 206) return@withContext null
-      val bytes = ByteArray(length)
-      var read = 0
-      response.body.byteStream().use { input ->
-        while (read < length) {
-          val chunk = input.read(bytes, read, length - read)
-          if (chunk < 0) break
-          read += chunk
+    try {
+      client.getRange(url, credentials, from = offset, to = offset + length - 1).use { response ->
+        // a server that ignores the range answers the whole file from byte zero: reading it to reach the end of a
+        // one gigabyte book is exactly the download this feature avoids
+        if (offset > 0 && response.code != 206) return@withContext null
+        val bytes = ByteArray(length)
+        var read = 0
+        response.body.byteStream().use { input ->
+          while (read < length) {
+            val chunk = input.read(bytes, read, length - read)
+            if (chunk < 0) break
+            read += chunk
+          }
         }
+        if (read == 0) null else bytes.copyOf(read)
       }
-      if (read == 0) null else bytes.copyOf(read)
+    } catch (e: IOException) {
+      onReadFailure()
+      throw e
     }
   }
 }

@@ -15,9 +15,12 @@ internal class DebugLogWriter : LogWriter {
     message: String,
     throwable: Throwable?,
   ) {
-    val tag = Throwable().stackTrace
-      .first { it.className !in fqcnIgnore }
-      .let(::createStackElementTag)
+    // Capturing a stack trace per message is costly for the Verbose/Debug/Info chatter; only warnings and
+    // errors pay for a caller tag, everything else uses a stable one.
+    val tag = when (severity) {
+      Logger.Severity.Warn, Logger.Severity.Error -> callerTag()
+      Logger.Severity.Verbose, Logger.Severity.Debug, Logger.Severity.Info -> DEFAULT_TAG
+    }
     val priority = severity.priority
     if (message.length < MAX_LOG_LENGTH) {
       if (priority == Log.ASSERT) {
@@ -49,11 +52,17 @@ internal class DebugLogWriter : LogWriter {
   }
 }
 
+private fun callerTag(): String = Throwable().stackTrace
+  .firstOrNull { it.className !in fqcnIgnore }
+  ?.let(::createStackElementTag)
+  ?: DEFAULT_TAG
+
 private val fqcnIgnore = listOf(
   DebugLogWriter::class.java.name,
   Logger::class.java.name,
 )
 
+private const val DEFAULT_TAG = "Aedo"
 private const val MAX_LOG_LENGTH = 4000
 private val ANONYMOUS_CLASS = Pattern.compile("(\\$\\d+)+$")
 

@@ -11,6 +11,7 @@ import dev.zacsweers.metro.SingleIn
 class WidgetConfigStore(private val context: Context) {
   private val prefs = context.getSharedPreferences("widget_config", Context.MODE_PRIVATE)
 
+  @IgnorableReturnValue
   fun getAlpha(widgetId: Int): Int = prefs.getInt("alpha_$widgetId", 255)
 
   fun setAlpha(

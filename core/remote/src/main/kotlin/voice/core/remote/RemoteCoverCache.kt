@@ -2,10 +2,19 @@ package voice.core.remote
 
 import android.content.Context
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import voice.core.data.remote.DownloadState
 import voice.core.data.remote.RemoteBook
@@ -19,6 +28,7 @@ import voice.core.remote.artwork.Mp4Artwork
 import voice.core.remote.artwork.WebDavByteSource
 import voice.core.remote.webdav.WebDavClient
 import voice.core.remote.webdav.WebDavCredentials
+import voice.core.remote.webdav.WebDavException
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -43,6 +53,11 @@ public class RemoteCoverCache(
 ) {
 
   private val dir: File = File(context.cacheDir, "remote-covers")
+  private val ensureMutex = Mutex()
+  private val locksGuard = Mutex()
+  private val keyLocks = mutableMapOf<String, KeyLock>()
+  private val negativeLock = Any()
+  private val missing = LinkedHashMap<String, Unit>(16, 0.75F, true)
 
   /** The cached cover of [book], or null while it is missing (never fetched, changed on the server, or evicted). */
   public fun fileFor(book: RemoteBook): File? {
@@ -58,15 +73,32 @@ public class RemoteCoverCache(
    *
    * @param onArtwork called after each cover lands, so the cards fill in one by one instead of all at the end
    */
-  public suspend fun ensureAll(onArtwork: (RemoteBook) -> Unit = {}): Unit = withContext(Dispatchers.IO) {
-    for (source in sources.all()) {
-      currentCoroutineContext().ensureActive()
-      val known = books.flow(source.id).first()
-      val credential = credentials.get(source.id)
-      prune(source.id, known)
-      known.filter { it.state != DownloadState.Downloaded }.forEach { book ->
-        if (fetchIfMissing(source, book, credential)) onArtwork(book)
+  public suspend fun ensureAll(onArtwork: (RemoteBook) -> Unit = {}): Unit = ensureMutex.withLock {
+    coroutineScope {
+      val landed = Channel<RemoteBook>(Channel.UNLIMITED)
+      launch(Dispatchers.IO) {
+        try {
+          for (source in sources.all()) {
+            currentCoroutineContext().ensureActive()
+            val known = books.flow(source.id).first()
+            val credential = credentials.get(source.id)
+            prune(source.id, known)
+            val limit = Semaphore(MAX_COVER_FETCHES_AT_ONCE)
+            coroutineScope {
+              known.filter { it.state != DownloadState.Downloaded }.forEach { book ->
+                launch {
+                  if (limit.withPermit { fetchIfMissing(source, book, credential) }) {
+                    landed.send(book)
+                  }
+                }
+              }
+            }
+          }
+        } finally {
+          landed.close()
+        }
       }
+      for (book in landed) onArtwork(book)
     }
   }
 
@@ -85,18 +117,45 @@ public class RemoteCoverCache(
     source: RemoteSource,
     book: RemoteBook,
     credentials: WebDavCredentials?,
-  ): Boolean = withContext(Dispatchers.IO) {
-    val base = book.coverBaseName() ?: return@withContext false
-    if (fileFor(book) != null) return@withContext false
-    val artwork = siblingImage(source, book, credentials) ?: embeddedInAudio(source, book, credentials) ?: return@withContext false
-    val part = File(dir, "$base.part")
-    try {
+  ): Boolean {
+    val base = book.coverBaseName() ?: return false
+    return withContext(Dispatchers.IO) {
+      if (fileFor(book) != null || isKnownMissing(base)) return@withContext false
+      withBookLock(base) {
+        if (fileFor(book) != null || isKnownMissing(base)) return@withBookLock false
+        var readFailed = false
+        val onReadFailure: () -> Unit = { readFailed = true }
+        val artwork = siblingImage(source, book, credentials, onReadFailure)
+          ?: embeddedInAudio(source, book, credentials, onReadFailure)
+        if (artwork == null) {
+          if (!readFailed) rememberMissing(base)
+          return@withBookLock false
+        }
+        writeArtwork(base, artwork, book)
+      }
+    }
+  }
+
+  private suspend fun writeArtwork(
+    base: String,
+    artwork: ByteArray,
+    book: RemoteBook,
+  ): Boolean {
+    var part: File? = null
+    return try {
       dir.mkdirs()
-      part.writeBytes(artwork)
-      if (!part.renameTo(File(dir, base + artwork.extension()))) throw IOException("Can't move ${part.name} into place")
+      currentCoroutineContext().ensureActive()
+      val temp = File.createTempFile("$base-", ".part", dir).also { part = it }
+      temp.writeBytes(artwork)
+      currentCoroutineContext().ensureActive()
+      if (!temp.renameTo(File(dir, base + artwork.extension()))) throw IOException("Can't move ${temp.name} into place")
+      part = null
       true
+    } catch (e: CancellationException) {
+      part?.delete()
+      throw e
     } catch (e: IOException) {
-      part.delete()
+      part?.delete()
       Logger.w(e, "Cover of ${book.relativePath} not written")
       false
     }
@@ -111,12 +170,63 @@ public class RemoteCoverCache(
     dir.listFiles()
       ?.filter { file -> file.name.startsWith(sourcePrefix(sourceId)) && keep.none { file.name.startsWith(it) } }
       ?.forEach { it.delete() }
+    retainMissing(sourcePrefix(sourceId), keep.toSet())
+  }
+
+  private suspend fun <T> withBookLock(
+    key: String,
+    block: suspend () -> T,
+  ): T {
+    val entry = locksGuard.withLock {
+      keyLocks.getOrPut(key) { KeyLock() }.also { it.users++ }
+    }
+    try {
+      return entry.mutex.withLock { block() }
+    } finally {
+      withContext(NonCancellable) {
+        locksGuard.withLock {
+          entry.users--
+          if (entry.users == 0) keyLocks.remove(key, entry)
+        }
+      }
+    }
+  }
+
+  private fun isKnownMissing(base: String): Boolean = synchronized(negativeLock) { missing[base] != null }
+
+  private fun rememberMissing(base: String) {
+    synchronized(negativeLock) {
+      missing[base] = Unit
+      while (missing.size > MAX_NEGATIVE_ENTRIES) {
+        val oldest = missing.keys.firstOrNull() ?: break
+        missing.remove(oldest)
+      }
+    }
+  }
+
+  private fun retainMissing(
+    prefix: String,
+    keep: Set<String>,
+  ) {
+    synchronized(negativeLock) {
+      val iterator = missing.keys.iterator()
+      while (iterator.hasNext()) {
+        val key = iterator.next()
+        if (key.startsWith(prefix) && key !in keep) iterator.remove()
+      }
+    }
+  }
+
+  private class KeyLock {
+    val mutex = Mutex()
+    var users = 0
   }
 
   private suspend fun siblingImage(
     source: RemoteSource,
     book: RemoteBook,
     credentials: WebDavCredentials?,
+    onReadFailure: () -> Unit,
   ): ByteArray? {
     val url = book.coverUrl(source) ?: return null
     return try {
@@ -125,6 +235,7 @@ public class RemoteCoverCache(
         response.body.byteStream().use { it.readAtMost(MAX_IMAGE_BYTES) }
       }
     } catch (e: IOException) {
+      if (e !is WebDavException || e.code != 404) onReadFailure()
       Logger.w(e, "Cover of ${book.relativePath} not fetched")
       null
     }
@@ -134,9 +245,10 @@ public class RemoteCoverCache(
     source: RemoteSource,
     book: RemoteBook,
     credentials: WebDavCredentials?,
+    onReadFailure: () -> Unit,
   ): ByteArray? {
     val audio = book.files.firstOrNull() ?: return null
-    val byteSource = WebDavByteSource(client, book.audioUrl(source, audio), credentials)
+    val byteSource = WebDavByteSource(client, book.audioUrl(source, audio), credentials, onReadFailure)
     return if (audio.name.endsWith(".mp3", ignoreCase = true)) {
       Id3Artwork(byteSource).cover() ?: Mp4Artwork(byteSource).cover()
     } else {
@@ -188,6 +300,8 @@ public class RemoteCoverCache(
   private companion object {
     const val PREFIX_LENGTH = 8
     const val MAX_IMAGE_BYTES = 8L * 1024 * 1024
+    const val MAX_COVER_FETCHES_AT_ONCE = 4
+    const val MAX_NEGATIVE_ENTRIES = 1024
     val COVER_EXTENSIONS = listOf(".jpg", ".png", ".webp", ".img")
   }
 }
