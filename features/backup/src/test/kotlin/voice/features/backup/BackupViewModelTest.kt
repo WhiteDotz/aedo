@@ -198,8 +198,8 @@ class BackupViewModelTest {
 
       state.folder shouldBe folder
       state.lastBackup shouldBe Instant.parse("2026-01-02T03:04:05Z")
-      state.status?.kind shouldBe BackupStatusKind.RefusedNewerBackup
-      state.lastRestore?.refusedNewerBackup shouldBe true
+      state.status.kind shouldBe BackupStatusKind.RefusedNewerBackup
+      state.lastRestore.refusedNewerBackup shouldBe true
       state.busy shouldBe true
       state.saves shouldBe emptyList()
     }

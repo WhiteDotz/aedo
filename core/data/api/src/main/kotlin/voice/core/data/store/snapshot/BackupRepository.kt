@@ -36,6 +36,7 @@ public interface BackupRepository {
   public suspend fun clearBackupFolder()
 
   /** The saves found in the backup folder, newest first. Empty without a folder. */
+  @IgnorableReturnValue
   public suspend fun listBackups(): List<BackupEntry>
 
   /** Delete one save file. */
