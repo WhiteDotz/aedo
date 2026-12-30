@@ -159,6 +159,7 @@ class AutoEnableSleepTimerTest {
 
     playStateManager.playState = PlayState.Paused
     advanceUntilIdle()
+    yield()
     playStateManager.playState = PlayState.Playing
     advanceUntilIdle()
     yield()
