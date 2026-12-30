@@ -675,8 +675,14 @@
     <string name="playback_marks_summary">%1$s; %2$s</string>
     <string name="playback_mark_listened">Saved position at %1$s</string>
     <string name="playback_mark_timer">Sleep timer stopped at %1$s</string>
-    <string name="skip_back_seconds">Rewind %1$d seconds</string>
-    <string name="skip_forward_seconds">Fast forward %1$d seconds</string>
+    <plurals name="skip_back_seconds">
+        <item quantity="one">Rewind %d second</item>
+        <item quantity="other">Rewind %d seconds</item>
+    </plurals>
+    <plurals name="skip_forward_seconds">
+        <item quantity="one">Fast forward %d second</item>
+        <item quantity="other">Fast forward %d seconds</item>
+    </plurals>
     <string name="playback_speed_value">%1$sx</string>
     <string name="pref_sleep_knock_threshold_value">Level %1$d of %2$d</string>
     <string name="widget_config_opacity_label">Background opacity</string>

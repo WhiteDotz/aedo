@@ -693,8 +693,14 @@
     <string name="playback_marks_summary">%1$s; %2$s</string>
     <string name="playback_mark_listened">Posición guardada en %1$s</string>
     <string name="playback_mark_timer">Temporizador detenido en %1$s</string>
-    <string name="skip_back_seconds">Retroceder %1$d segundos</string>
-    <string name="skip_forward_seconds">Avanzar %1$d segundos</string>
+    <plurals name="skip_back_seconds">
+        <item quantity="one">Retroceder %d segundo</item>
+        <item quantity="other">Retroceder %d segundos</item>
+    </plurals>
+    <plurals name="skip_forward_seconds">
+        <item quantity="one">Avanzar %d segundo</item>
+        <item quantity="other">Avanzar %d segundos</item>
+    </plurals>
     <string name="playback_speed_value">%1$sx</string>
     <string name="pref_sleep_knock_threshold_value">Nivel %1$d de %2$d</string>
     <string name="widget_config_opacity_label">Opacidad del fondo</string>
