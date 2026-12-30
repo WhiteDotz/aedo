@@ -18,9 +18,7 @@ internal interface CredentialCipher {
   fun decrypt(ciphertext: ByteArray): ByteArray
 }
 
-internal class AesGcmCredentialCipher(
-  private val keyProvider: () -> SecretKey,
-) : CredentialCipher {
+internal class AesGcmCredentialCipher(private val keyProvider: () -> SecretKey) : CredentialCipher {
 
   override fun encrypt(plaintext: ByteArray): ByteArray {
     val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -55,9 +53,7 @@ internal class AesGcmCredentialCipher(
   }
 }
 
-internal class AndroidKeystoreKeyProvider(
-  private val alias: String = DEFAULT_KEY_ALIAS,
-) : () -> SecretKey {
+internal class AndroidKeystoreKeyProvider(private val alias: String = DEFAULT_KEY_ALIAS) : () -> SecretKey {
 
   @Synchronized
   override fun invoke(): SecretKey {

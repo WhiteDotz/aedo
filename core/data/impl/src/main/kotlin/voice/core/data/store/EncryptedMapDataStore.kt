@@ -31,9 +31,7 @@ internal class EncryptedMapDataStore(
     .onStart { migrateLegacyIfNeeded() }
     .map(::decode)
 
-  override suspend fun updateData(
-    transform: suspend (t: Map<String, String>) -> Map<String, String>,
-  ): Map<String, String> {
+  override suspend fun updateData(transform: suspend (t: Map<String, String>) -> Map<String, String>): Map<String, String> {
     migrateLegacyIfNeeded()
     return delegate.updateData { raw ->
       encode(transform(decode(raw)))

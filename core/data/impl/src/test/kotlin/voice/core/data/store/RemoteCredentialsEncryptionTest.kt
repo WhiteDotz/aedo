@@ -44,8 +44,7 @@ class RemoteCredentialsEncryptionTest {
 
   private fun uniqueName(prefix: String): String = "$prefix-${UUID.randomUUID()}"
 
-  private fun datastoreFile(name: String): File =
-    File(context.noBackupFilesDir, "datastore/$name").also { createdFiles += it }
+  private fun datastoreFile(name: String): File = File(context.noBackupFilesDir, "datastore/$name").also { createdFiles += it }
 
   @Test
   fun `passwords are encrypted on disk and round-trip through the store`() = runTest {
