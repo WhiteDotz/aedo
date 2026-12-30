@@ -152,6 +152,15 @@ internal constructor(
     }
   }
 
+  public override suspend fun bookCount(
+    uri: Uri,
+    folderType: FolderType,
+  ): Int {
+    return bookContentRepo.all().count { book ->
+      book.isActive && FolderMembership.isBookUnderFolder(book.id.value.toUri(), uri, folderType)
+    }
+  }
+
   private fun dataStore(type: FolderType): DataStore<Set<Uri>> {
     return when (type) {
       FolderType.SingleFile -> singleFileAudiobookFoldersStore

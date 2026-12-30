@@ -63,6 +63,11 @@ internal class FakeManagedFolders : AudiobookFolders {
 
   override suspend fun hasAnyFolders(): Boolean = state.value.values.any { it.isNotEmpty() }
 
+  override suspend fun bookCount(
+    uri: Uri,
+    folderType: FolderType,
+  ): Int = 0
+
   override suspend fun isManaged(bookId: BookId): Boolean {
     val bookFile = bookId.toUri().toFile().absoluteFile
     return state.value.entries.any { (type, uris) ->

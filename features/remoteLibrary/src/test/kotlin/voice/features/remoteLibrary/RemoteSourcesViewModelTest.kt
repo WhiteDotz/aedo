@@ -123,4 +123,23 @@ class RemoteSourcesViewModelTest {
     vm.refreshStates.value["src1"] shouldBe SourceRefreshState.Error(expected)
     vm.notice.value shouldBe RemoteSourcesNotice.RefreshFailed(expected)
   }
+
+  @Test
+  fun `deleting a source stays disabled until credentials and catalog are removed`() = scope.runTest {
+    val gate = CompletableDeferred<Unit>()
+    coEvery { credentials.clear("src1") } coAnswers { gate.await() }
+    val vm = viewModel()
+
+    vm.delete("src1")
+    vm.delete("src1")
+    vm.deleting.value shouldBe setOf("src1")
+    coVerify(exactly = 0) { sources.delete("src1") }
+
+    gate.complete(Unit)
+    advanceUntilIdle()
+
+    coVerify(exactly = 1) { credentials.clear("src1") }
+    coVerify(exactly = 1) { sources.delete("src1") }
+    vm.deleting.value shouldBe emptySet()
+  }
 }

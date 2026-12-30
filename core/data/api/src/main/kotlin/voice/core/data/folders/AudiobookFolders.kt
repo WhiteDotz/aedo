@@ -21,6 +21,12 @@ public interface AudiobookFolders {
     folderType: FolderType,
   )
 
+  /** Active books that currently live under this configured folder. */
+  public suspend fun bookCount(
+    uri: Uri,
+    folderType: FolderType,
+  ): Int = 0
+
   public suspend fun hasAnyFolders(): Boolean
 
   /**

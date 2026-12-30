@@ -803,6 +803,258 @@ class BookPlayViewModelTest {
 
     verify(exactly = 1) { player.setPosition(time = 0L, id = book.chapters[0].id) }
   }
+
+  @Test
+  fun `keeping sleep progress restores the stopped position and clears the night`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val stopStore = MemoryDataStore<SleepStop?>(null)
+    val chainStore = MemoryDataStore(
+      SleepTimerChain(
+        listOf(
+          SleepTimerStart(
+            bookId = book.id.value,
+            chapterId = book.chapters[0].id.value,
+            positionMs = 5_000L,
+            atEpochMillis = nightStart.toEpochMilli(),
+            armedMinutes = 30,
+          ),
+        ),
+      ),
+    )
+    stopStore.updateData {
+      SleepStop(
+        runId = 1L,
+        bookId = book.id.value,
+        chapterId = book.chapters[0].id.value,
+        floorPositionMs = 5_000L,
+        stoppedPositionMs = 7_000L,
+        stoppedChapterId = book.chapters[1].id.value,
+        atEpochMillis = nightStart.toEpochMilli(),
+      )
+    }
+    clock.advanceMinutes(6 * 60)
+
+    val vm = viewModel(
+      sleepStopStore = stopStore,
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+    )
+    advanceUntilIdle()
+    val resume = vm.dialogState.value.shouldBeInstanceOf<BookPlayDialogViewState.SleepResume>()
+    resume.floorPositionMs shouldBe 5_000L
+    resume.stoppedPositionMs shouldBe 7_000L
+    resume.stoppedChapterId shouldBe book.chapters[1].id
+
+    vm.keepSleepProgress()
+    // The seek to the stopped spot happens before the stores are cleared and the dialog closes.
+    verify(exactly = 1) { player.setPosition(time = 7_000L, id = book.chapters[1].id) }
+    advanceUntilIdle()
+
+    stopStore.data.first() shouldBe null
+    chainStore.data.first() shouldBe SleepTimerChain.EMPTY
+    vm.dialogState.value shouldBe null
+  }
+
+  @Test
+  fun `keeping sleep progress falls back to the floor without a reported tail position`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val stopStore = MemoryDataStore<SleepStop?>(
+      SleepStop(
+        runId = 1L,
+        bookId = book.id.value,
+        chapterId = book.chapters[0].id.value,
+        floorPositionMs = 5_000L,
+        atEpochMillis = nightStart.toEpochMilli(),
+      ),
+    )
+    clock.advanceMinutes(6 * 60)
+
+    val vm = viewModel(sleepStopStore = stopStore, clock = clock)
+    advanceUntilIdle()
+    vm.keepSleepProgress()
+    advanceUntilIdle()
+
+    verify(exactly = 1) { player.setPosition(time = 5_000L, id = book.chapters[0].id) }
+    stopStore.data.first() shouldBe null
+  }
+
+  @Test
+  fun `dismissing the morning prompt leaves the night pending so it can reappear`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val stop = SleepStop(
+      runId = 1L,
+      bookId = book.id.value,
+      chapterId = book.chapters[0].id.value,
+      floorPositionMs = 5_000L,
+      stoppedPositionMs = 7_000L,
+      stoppedChapterId = book.chapters[1].id.value,
+      atEpochMillis = nightStart.toEpochMilli(),
+    )
+    val chain = SleepTimerChain(
+      listOf(
+        SleepTimerStart(
+          bookId = book.id.value,
+          chapterId = book.chapters[0].id.value,
+          positionMs = 5_000L,
+          atEpochMillis = nightStart.toEpochMilli(),
+          armedMinutes = 30,
+        ),
+      ),
+    )
+    val stopStore = MemoryDataStore<SleepStop?>(stop)
+    val chainStore = MemoryDataStore(chain)
+    clock.advanceMinutes(6 * 60)
+
+    val vm = viewModel(
+      sleepStopStore = stopStore,
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+    )
+    advanceUntilIdle()
+    vm.dialogState.value.shouldBeInstanceOf<BookPlayDialogViewState.SleepResume>()
+
+    vm.dismissSleepResume()
+    vm.dialogState.value shouldBe null
+    stopStore.data.first() shouldBe stop
+    chainStore.data.first() shouldBe chain
+    verify(exactly = 0) { player.setPosition(any(), any(), any()) }
+
+    val reopened = viewModel(
+      sleepStopStore = stopStore,
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+    )
+    advanceUntilIdle()
+    reopened.dialogState.value.shouldBeInstanceOf<BookPlayDialogViewState.SleepResume>()
+  }
+
+  @Test
+  fun `a sleep stop older than a day is cleared without asking`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val stopStore = MemoryDataStore<SleepStop?>(
+      SleepStop(
+        runId = 1L,
+        bookId = book.id.value,
+        chapterId = book.chapters[0].id.value,
+        floorPositionMs = 5_000L,
+        stoppedPositionMs = 7_000L,
+        stoppedChapterId = book.chapters[1].id.value,
+        atEpochMillis = nightStart.toEpochMilli(),
+      ),
+    )
+    val chainStore = MemoryDataStore(
+      SleepTimerChain(
+        listOf(
+          SleepTimerStart(
+            bookId = book.id.value,
+            chapterId = book.chapters[0].id.value,
+            positionMs = 5_000L,
+            atEpochMillis = nightStart.toEpochMilli(),
+            armedMinutes = 30,
+          ),
+        ),
+      ),
+    )
+    clock.advanceMinutes(25 * 60)
+
+    val vm = viewModel(
+      sleepStopStore = stopStore,
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+    )
+    advanceUntilIdle()
+
+    vm.dialogState.value shouldBe null
+    stopStore.data.first() shouldBe null
+    chainStore.data.first() shouldBe SleepTimerChain.EMPTY
+    verify(exactly = 0) { player.setPosition(any(), any(), any()) }
+  }
+
+  @Test
+  fun `playback after the timer stopped clears the morning prompt`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val playedBook = book(lastPlayedAtMillis = nightStart.toEpochMilli() + 60_000L)
+    val stopStore = MemoryDataStore<SleepStop?>(
+      SleepStop(
+        runId = 1L,
+        bookId = playedBook.id.value,
+        chapterId = playedBook.chapters[0].id.value,
+        floorPositionMs = 5_000L,
+        stoppedPositionMs = 7_000L,
+        stoppedChapterId = playedBook.chapters[1].id.value,
+        atEpochMillis = nightStart.toEpochMilli(),
+      ),
+    )
+    clock.advanceMinutes(6 * 60)
+
+    val vm = viewModel(
+      book = playedBook,
+      sleepStopStore = stopStore,
+      clock = clock,
+      bookProvider = { playedBook },
+    )
+    advanceUntilIdle()
+
+    vm.dialogState.value shouldBe null
+    stopStore.data.first() shouldBe null
+    verify(exactly = 0) { player.setPosition(any(), any(), any()) }
+  }
+
+  @Test
+  fun `morning resume starts carry the chapter name`() = scope.runTest {
+    val nightStart = Instant.parse("2026-12-07T23:00:00Z")
+    val clock = MutableClock(nightStart)
+    val namedBook = book().let { base ->
+      base.copy(
+        chapters = base.chapters.mapIndexed { index, chapter ->
+          chapter.copy(name = if (index == 0) "Opening" else "Closing")
+        },
+      )
+    }
+    val stopStore = MemoryDataStore<SleepStop?>(null)
+    val chainStore = MemoryDataStore(SleepTimerChain.EMPTY)
+    val vm = viewModel(
+      book = namedBook,
+      sleepStopStore = stopStore,
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+      bookProvider = { namedBook },
+    )
+
+    vm.onAcceptSleepTime(30)
+    advanceUntilIdle()
+    stopStore.updateData {
+      SleepStop(
+        runId = 1L,
+        bookId = namedBook.id.value,
+        chapterId = namedBook.chapters[0].id.value,
+        floorPositionMs = 5_000L,
+        stoppedPositionMs = 7_000L,
+        stoppedChapterId = namedBook.chapters[1].id.value,
+        atEpochMillis = clock.millis(),
+      )
+    }
+    clock.advanceMinutes(6 * 60)
+
+    val morning = viewModel(
+      book = namedBook,
+      sleepStopStore = stopStore,
+      sleepTimerChainStore = chainStore,
+      clock = clock,
+      bookProvider = { namedBook },
+    )
+    advanceUntilIdle()
+
+    val resume = morning.dialogState.value.shouldBeInstanceOf<BookPlayDialogViewState.SleepResume>()
+    resume.starts.single().chapterName shouldBe "Closing"
+    resume.stoppedChapterName shouldBe "Closing"
+    resume.stoppedPositionMs shouldBe 7_000L
+  }
 }
 
 private class MutableClock(private var current: Instant) : Clock() {

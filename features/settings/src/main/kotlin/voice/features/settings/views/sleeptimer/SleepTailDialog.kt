@@ -67,7 +67,8 @@ internal fun SleepTailDialog(
         }
         when (selected) {
           SleepZoneMode.PERCENT -> {
-            Text(stringResource(StringsR.string.pref_sleep_tail_percent, percent.roundToInt()))
+            val counted = percent.roundToInt()
+            Text(stringResource(StringsR.string.pref_sleep_tail_percent, counted, 100 - counted))
             Slider(
               value = percent,
               onValueChange = { percent = it },
