@@ -10,4 +10,6 @@ dependencies {
   implementation(projects.core.strings)
   implementation(projects.core.data.api)
   implementation(projects.core.playback)
+
+  testImplementation(libs.molecule)
 }

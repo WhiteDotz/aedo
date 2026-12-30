@@ -139,6 +139,92 @@ class WebDavClientTest {
   }
 
   @Test
+  fun `get throws WebDavException with the server status for every error code`() = runTest {
+    listOf(403, 404, 416, 500).forEach { code ->
+      server.enqueue(MockResponse.Builder().code(code).build())
+
+      val error = shouldThrow<WebDavException> { client.get(server.url("/a.m4b"), credentials) }
+
+      error.code shouldBe code
+    }
+    repeat(4) {
+      server.takeRequest().method shouldBe "GET"
+    }
+  }
+
+  @Test
+  fun `get follows a redirect to the file`() = runTest {
+    server.enqueue(
+      MockResponse.Builder()
+        .code(302)
+        .addHeader("Location", server.url("/final.m4b").toString())
+        .build(),
+    )
+    server.enqueue(MockResponse.Builder().code(200).body("data").build())
+
+    client.get(server.url("/old.m4b"), credentials).use { response ->
+      response.code shouldBe 200
+      response.body.string() shouldBe "data"
+    }
+
+    server.takeRequest().let { first ->
+      first.method shouldBe "GET"
+      first.target shouldBe "/old.m4b"
+    }
+    server.takeRequest().let { second ->
+      second.method shouldBe "GET"
+      second.target shouldBe "/final.m4b"
+    }
+  }
+
+  @Test
+  fun `get treats a redirect without a location as a non-200 error`() = runTest {
+    server.enqueue(MockResponse.Builder().code(302).build())
+
+    val error = shouldThrow<WebDavException> { client.get(server.url("/old.m4b"), credentials) }
+
+    error.code shouldBe 302
+  }
+
+  @Test
+  fun `get without credentials sends no Authorization header`() = runTest {
+    server.enqueue(MockResponse.Builder().code(200).body("data").build())
+
+    client.get(server.url("/a.m4b"), null).use { response ->
+      response.code shouldBe 200
+    }
+
+    server.takeRequest().headers["Authorization"].shouldBeNull()
+  }
+
+  @Test
+  fun `getRange sends an inclusive range and accepts 206`() = runTest {
+    server.enqueue(MockResponse.Builder().code(206).body("cd").build())
+
+    client.getRange(server.url("/a.m4b"), null, from = 2, to = 3).use { response ->
+      response.code shouldBe 206
+      response.body.string() shouldBe "cd"
+    }
+
+    server.takeRequest().let { request ->
+      request.method shouldBe "GET"
+      request.headers["Range"] shouldBe "bytes=2-3"
+      request.headers["Authorization"].shouldBeNull()
+    }
+  }
+
+  @Test
+  fun `getRange throws WebDavException with the server status for error responses`() = runTest {
+    listOf(416, 500).forEach { code ->
+      server.enqueue(MockResponse.Builder().code(code).build())
+
+      val error = shouldThrow<WebDavException> { client.getRange(server.url("/a.m4b"), credentials, from = 0, to = 9) }
+
+      error.code shouldBe code
+    }
+  }
+
+  @Test
   fun `list throws an IOException, not a parser error, on a body that is not xml`() = runTest {
     server.enqueue(MockResponse.Builder().code(207).body(CAPTIVE_PORTAL).build())
 

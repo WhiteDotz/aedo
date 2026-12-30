@@ -17,6 +17,8 @@ interface TestGraph : AppGraph {
 
   fun inject(target: SleepTimerIntegrationTest)
 
+  fun inject(target: HeadlessPlaybackDeviceTest)
+
   fun inject(target: AndroidAutoMediaButtonTest)
 
   fun inject(target: FeatureRegressionTest)

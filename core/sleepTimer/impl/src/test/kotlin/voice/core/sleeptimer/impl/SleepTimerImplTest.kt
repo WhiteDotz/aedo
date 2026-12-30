@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -40,6 +41,7 @@ import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerImpl
 import voice.core.sleeptimer.SleepTimerMode
 import voice.core.sleeptimer.SleepTimerState
+import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -741,6 +743,74 @@ class SleepTimerImplTest {
     advanceTimeBy(1.seconds)
 
     sleepTimer.state.value shouldBe SleepTimerState.Enabled.WithEndOfChapter(1)
+  }
+
+  @Test
+  fun `a store failure during arming disarms the timer and resumes the progress gate`() = testScope.runTest {
+    val failingPreferenceStore = object : DataStore<SleepTimerPreference> {
+      override val data: Flow<SleepTimerPreference> = flow<SleepTimerPreference> { throw IOException("disk error") }
+
+      override suspend fun updateData(transform: suspend (t: SleepTimerPreference) -> SleepTimerPreference): SleepTimerPreference {
+        throw IOException("disk error")
+      }
+    }
+    val failingTimer = SleepTimerImpl(
+      playStateManager = playStateManager,
+      shakeDetector = shakeDetector,
+      sleepTimerPreferenceStore = failingPreferenceStore,
+      playerController = playerController,
+      progressGate = progressGate,
+      knockDetector = knockDetector,
+      fadeOutStore = MemoryDataStore(2.seconds),
+      dispatcherProvider = DispatcherProvider(testDispatcher, testDispatcher, testDispatcher),
+    )
+
+    failingTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    runCurrent()
+
+    failingTimer.state.value shouldBe SleepTimerState.Disabled
+    progressGate.state.value.counting shouldBe true
+    knockDetector.prepared shouldBe false
+    coVerify(exactly = 0) { playerController.pauseWithRewind(any()) }
+  }
+
+  @Test
+  fun `a positive wake window waits before releasing the detector`() = testScope.runTest {
+    fadeOutStore.updateData { 0.seconds }
+    sleepTimerPreferenceStore.updateData {
+      it.copy(shakeEnabled = false, knockEnabled = true, wakeWindowMinutes = 1)
+    }
+
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(10.seconds)
+    runCurrent()
+
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+    knockDetector.prepared shouldBe true
+    knockDetector.releaseCount shouldBe 1
+
+    advanceTimeBy(1.minutes + 1.seconds)
+    runCurrent()
+
+    knockDetector.prepared shouldBe false
+    knockDetector.releaseCount shouldBe 2
+  }
+
+  @Test
+  fun `a zero wake window releases the detector immediately after the countdown`() = testScope.runTest {
+    fadeOutStore.updateData { 0.seconds }
+    sleepTimerPreferenceStore.updateData {
+      it.copy(shakeEnabled = false, knockEnabled = true, wakeWindowMinutes = 0)
+    }
+
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(10.seconds)
+    runCurrent()
+
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+    knockDetector.prepared shouldBe false
+    knockDetector.releaseCount shouldBe 2
   }
 
   @Test
