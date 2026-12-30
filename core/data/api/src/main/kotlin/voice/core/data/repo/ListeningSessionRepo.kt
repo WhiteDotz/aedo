@@ -8,6 +8,7 @@ public interface ListeningSessionRepo {
   public suspend fun addSession(session: ListeningSession)
   public fun sessions(bookId: BookId): Flow<List<ListeningSession>>
   public suspend fun deleteAllForBook(bookId: BookId)
+
   @IgnorableReturnValue
   public fun allSessions(): Flow<List<ListeningSession>>
 }
