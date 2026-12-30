@@ -14,7 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      # Full history/tags let the metadata gate compare versionCode with earlier Aedo tags.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
 
       - uses: ./.github/actions/build_setup
 
@@ -22,28 +25,62 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          version_name=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts | head -n 1)
-          version_code=$(sed -n 's/^[[:space:]]*versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts | head -n 1)
+          set -euo pipefail
+          version_name=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          version_code=$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)
+          if [[ -z "$version_name" || -z "$version_code" ]]; then
+            echo "Could not read versionName/versionCode literals from app/build.gradle.kts" >&2
+            exit 1
+          fi
+          if [[ ! "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "versionName must be MAJOR.MINOR.PATCH, got '$version_name'" >&2
+            exit 1
+          fi
           if [[ "$RELEASE_TAG" != "v$version_name" ]]; then
-            echo "Tag $RELEASE_TAG does not match app version $version_name" >&2
+            echo "Tag $RELEASE_TAG does not match app version $version_name (expected v$version_name)" >&2
             exit 1
           fi
           notes="fastlane/metadata/android/en-US/changelogs/$version_code.txt"
           if [[ ! -s "$notes" ]]; then
-            echo "Missing release notes: $notes" >&2
+            echo "Missing release notes for versionCode $version_code: $notes" >&2
             exit 1
           fi
-          if [[ $(wc -m < "$notes") -gt 500 ]]; then
-            echo "Release notes exceed F-Droid's 500-character limit" >&2
+          notes_chars=$(wc -m < "$notes" | tr -d '[:space:]')
+          if [[ "$notes_chars" -gt 500 ]]; then
+            echo "Release notes $notes exceed F-Droid's 500-character limit ($notes_chars characters)" >&2
             exit 1
           fi
+          previous_code=""
+          previous_tag=""
+          while IFS= read -r tag; do
+            [[ "$tag" == "$RELEASE_TAG" ]] && continue
+            tag_gradle=$(git show "$tag:app/build.gradle.kts" 2>/dev/null || true)
+            if ! grep -q 'applicationId = "mx.whitedot.aedo"' <<< "$tag_gradle"; then
+              continue
+            fi
+            tag_code=$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' <<< "$tag_gradle" | head -n 1)
+            if [[ -n "$tag_code" ]] && { [[ -z "$previous_code" ]] || [[ "$tag_code" -gt "$previous_code" ]]; }; then
+              previous_code="$tag_code"
+              previous_tag="$tag"
+            fi
+          done < <(git tag --list 'v*')
+          if [[ -n "$previous_code" ]]; then
+            if [[ "$version_code" -le "$previous_code" ]]; then
+              echo "versionCode $version_code must be greater than $previous_code (from $previous_tag)" >&2
+              exit 1
+            fi
+            echo "versionCode $version_code is greater than previous Aedo release $previous_code ($previous_tag)"
+          else
+            echo "No previous Aedo release tags found; skipping versionCode monotonic check"
+          fi
+          echo "Release metadata OK: v$version_name (versionCode $version_code)"
           echo "RELEASE_NOTES_PATH=$notes" >> "$GITHUB_ENV"
 
       - name: Decode Keystore
         run: |
           mkdir -p signing
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > signing/voiceplus-release.jks
-          echo "storeFile=signing/voiceplus-release.jks" > signing/keystore.properties
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > signing/aedo-release.jks
+          echo "storeFile=signing/aedo-release.jks" > signing/keystore.properties
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" >> signing/keystore.properties
           echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> signing/keystore.properties
           echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> signing/keystore.properties
@@ -51,7 +88,7 @@ jobs:
       - name: Build Signed Release APK
         run: ./gradlew :app:assembleLibreRelease --no-configuration-cache
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
 
@@ -80,7 +117,7 @@ jobs:
         run: mv app/build/outputs/apk/libre/release/app-libre-release.apk app/build/outputs/apk/libre/release/app-libre-release-signed.apk
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref_name }}
           files: app/build/outputs/apk/libre/release/app-libre-release-signed.apk

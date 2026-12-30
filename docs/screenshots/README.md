@@ -100,7 +100,7 @@ also detects edits to masters that require re-exporting. F-Droid may strip PNG
 metadata when publishing; fingerprints are for local/CI validation, not the
 public repository. Visually review near-duplicates and framing too.
 
-After F-Droid refreshes, verify the [live listing](https://f-droid.org/en/packages/com.github.mistermo_vibecode.voiceplus/):
+After F-Droid refreshes, verify the [live listing](https://f-droid.org/en/packages/mx.whitedot.aedo/):
 12 distinct phone screenshots and five current captures for each tablet size.
 Local checks do not prove the public repository refreshed. If extra retired
 assets persist, request repository-side cleanup; do not add new filenames.

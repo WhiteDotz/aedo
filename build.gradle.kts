@@ -9,12 +9,18 @@ tasks.wrapper {
 
 tasks.register("criticalTest") {
   group = "verification"
-  description = "Runs the fast playback, persistence, scanner, and sleep-timer safety net."
+  description = "Runs the fast unit-test safety net for playback, sleep timer, persistence, remote, scanner, bookmarks, and settings."
   dependsOn(
+    ":app:testLibreDebugUnitTest",
+    ":core:data:api:testDebugUnitTest",
     ":core:data:impl:testDebugUnitTest",
     ":core:playback:testDebugUnitTest",
+    ":core:remote:testDebugUnitTest",
     ":core:scanner:testDebugUnitTest",
     ":core:sleepTimer:impl:testDebugUnitTest",
+    ":features:bookmark:testDebugUnitTest",
     ":features:playbackScreen:testDebugUnitTest",
+    ":features:settings:testDebugUnitTest",
+    ":features:sleepTimer:testDebugUnitTest",
   )
 }

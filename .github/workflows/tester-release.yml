@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - uses: ./.github/actions/build_setup
 
@@ -30,13 +30,13 @@ jobs:
           version_name="${version_name%-$version_code}"
           echo "TESTER_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
           echo "TESTER_VERSION_NAME=$version_name" >> "$GITHUB_ENV"
-          echo "TESTER_APK=VoicePlus-$version_name-signed.apk" >> "$GITHUB_ENV"
+          echo "TESTER_APK=Aedo-$version_name-signed.apk" >> "$GITHUB_ENV"
 
       - name: Decode release keystore
         run: |
           mkdir -p signing
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > signing/voiceplus-release.jks
-          echo "storeFile=signing/voiceplus-release.jks" > signing/keystore.properties
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > signing/aedo-release.jks
+          echo "storeFile=signing/aedo-release.jks" > signing/keystore.properties
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" >> signing/keystore.properties
           echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> signing/keystore.properties
           echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> signing/keystore.properties
@@ -53,9 +53,9 @@ jobs:
           "app/build/outputs/apk/libre/release/$TESTER_APK"
 
       - name: Publish tester prerelease
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          name: VoicePlus ${{ env.TESTER_VERSION_NAME }}
+          name: Aedo ${{ env.TESTER_VERSION_NAME }}
           files: app/build/outputs/apk/libre/release/${{ env.TESTER_APK }}
           fail_on_unmatched_files: true
           generate_release_notes: false
@@ -63,7 +63,7 @@ jobs:
           prerelease: true
           draft: false
           body: |
-            Production-signed VoicePlus tester build. It can update an existing release installation.
+            Production-signed Aedo tester build. It can update an existing release installation.
 
             Test focus:
             - audiobook loading and scanner performance

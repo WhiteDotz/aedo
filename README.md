@@ -90,9 +90,9 @@ salvo el nombre y el id de la app.
 
 ## Download
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="60">](https://f-droid.org/packages/com.github.mistermo_vibecode.voiceplus/)
+[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="60">](https://f-droid.org/packages/mx.whitedot.aedo/)
 
-Or grab and sideload the APK from the [Releases](https://github.com/Mistermo-vibecode/VoicePlus/releases) page.
+Or grab and sideload the APK from the [Releases](https://github.com/WhiteDotz/aedo/releases) page.
 
 ---
 
@@ -101,8 +101,8 @@ Or grab and sideload the APK from the [Releases](https://github.com/Mistermo-vib
 Requires JDK 21 and Android SDK. See [development instructions](docs/development.md) for setup and tests, and `gradle/libs.versions.toml` for exact versions.
 
 ```bash
-git clone https://github.com/Mistermo-vibecode/VoicePlus.git
-cd VoicePlus
+git clone https://github.com/WhiteDotz/aedo.git
+cd aedo
 ./gradlew :app:assembleLibreRelease
 ```
 
