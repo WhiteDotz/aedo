@@ -50,7 +50,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -480,23 +479,6 @@ private fun Settings(
               },
             )
             SettingsDivider()
-            ListItem(
-              modifier = Modifier.clickable { listener.openDiagnosticsLog() },
-              colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-              leadingContent = {
-                Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null)
-              },
-              headlineContent = {
-                Text(stringResource(StringsR.string.diagnostics_log_title))
-              },
-              supportingContent = {
-                Text(stringResource(StringsR.string.diagnostics_log_summary))
-              },
-              trailingContent = {
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
-              },
-            )
-            SettingsDivider()
             AppVersion(
               appVersion = viewState.appVersion,
               onClick = listener::onAppVersionClick,
@@ -538,12 +520,12 @@ fun Settings() {
   val viewModel = retain<SettingsViewModel> { rootGraphAs<SettingsGraph>().settingsViewModel }
   val snackbarHostState = remember { SnackbarHostState() }
   val viewState = viewModel.viewState()
-  val currentDeveloperMenuUnlockedMessage = rememberUpdatedState("Developer Menu unlocked")
+  val developerMenuUnlockedMessage = stringResource(StringsR.string.developer_menu_unlocked)
   LaunchedEffect(viewModel) {
     viewModel.viewEffects.collect { viewEffect ->
       when (viewEffect) {
         SettingsViewEffect.DeveloperMenuUnlocked -> {
-          snackbarHostState.showSnackbar(currentDeveloperMenuUnlockedMessage.value)
+          snackbarHostState.showSnackbar(developerMenuUnlockedMessage)
         }
       }
     }

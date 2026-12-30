@@ -1,6 +1,8 @@
 package voice.features.playbackScreen.view
 
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -22,7 +24,6 @@ internal fun BookPlayView(
   bookId: BookId,
   sharedTransitionScope: SharedTransitionScope?,
   viewState: BookPlayViewState,
-  useLandscapeLayout: Boolean,
   onPlayClick: () -> Unit,
   onRewindClick: () -> Unit,
   onFastForwardClick: () -> Unit,
@@ -45,46 +46,49 @@ internal fun BookPlayView(
   snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
   onEditChapterNamesClick: (() -> Unit)? = null,
 ) {
-  Scaffold(
-    modifier = modifier,
-    snackbarHost = {
-      SnackbarHost(hostState = snackbarHostState)
-    },
-    topBar = {
-      BookPlayAppBar(
-        viewState = viewState,
-        onSleepTimerClick = onSleepTimerClick,
-        onBookmarkClick = onBookmarkClick,
-        onBookmarkLongClick = onBookmarkLongClick,
-        onSpeedChangeClick = onSpeedChangeClick,
-        onSkipSilenceClick = onSkipSilenceClick,
-        onVolumeBoostClick = onVolumeBoostClick,
-        onListeningLogClick = onListeningLogClick,
-        onCharacterListClick = onCharacterListClick,
-        onCustomizeToolbarClick = onCustomizeToolbarClick,
-        onCloseClick = onCloseClick,
-        useLandscapeLayout = useLandscapeLayout,
-        onEditChapterNamesClick = onEditChapterNamesClick,
-      )
-    },
-    content = {
-      BookPlayContent(
-        bookId = bookId,
-        sharedTransitionScope = sharedTransitionScope,
-        contentPadding = it,
-        viewState = viewState,
-        onPlayClick = onPlayClick,
-        onRewindClick = onRewindClick,
-        onFastForwardClick = onFastForwardClick,
-        onSkipLongClick = onSkipLongClick,
-        onSeek = onSeek,
-        onSkipToNext = onSkipToNext,
-        onSkipToPrevious = onSkipToPrevious,
-        onCurrentChapterClick = onCurrentChapterClick,
-        useLandscapeLayout = useLandscapeLayout,
-      )
-    },
-  )
+  BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val twoPaneLayout = isTwoPanePlayback(maxWidth = maxWidth, maxHeight = maxHeight)
+    Scaffold(
+      modifier = Modifier.fillMaxSize(),
+      snackbarHost = {
+        SnackbarHost(hostState = snackbarHostState)
+      },
+      topBar = {
+        BookPlayAppBar(
+          viewState = viewState,
+          onSleepTimerClick = onSleepTimerClick,
+          onBookmarkClick = onBookmarkClick,
+          onBookmarkLongClick = onBookmarkLongClick,
+          onSpeedChangeClick = onSpeedChangeClick,
+          onSkipSilenceClick = onSkipSilenceClick,
+          onVolumeBoostClick = onVolumeBoostClick,
+          onListeningLogClick = onListeningLogClick,
+          onCharacterListClick = onCharacterListClick,
+          onCustomizeToolbarClick = onCustomizeToolbarClick,
+          onCloseClick = onCloseClick,
+          twoPaneLayout = twoPaneLayout,
+          onEditChapterNamesClick = onEditChapterNamesClick,
+        )
+      },
+      content = {
+        BookPlayContent(
+          bookId = bookId,
+          sharedTransitionScope = sharedTransitionScope,
+          contentPadding = it,
+          viewState = viewState,
+          onPlayClick = onPlayClick,
+          onRewindClick = onRewindClick,
+          onFastForwardClick = onFastForwardClick,
+          onSkipLongClick = onSkipLongClick,
+          onSeek = onSeek,
+          onSkipToNext = onSkipToNext,
+          onSkipToPrevious = onSkipToPrevious,
+          onCurrentChapterClick = onCurrentChapterClick,
+          twoPaneLayout = twoPaneLayout,
+        )
+      },
+    )
+  }
 }
 
 @Composable
@@ -115,7 +119,6 @@ private fun BookPlayPreview(
       onSkipToPrevious = {},
       onCloseClick = {},
       onCurrentChapterClick = {},
-      useLandscapeLayout = false,
     )
   }
 }

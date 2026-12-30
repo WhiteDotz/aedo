@@ -8,6 +8,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -381,5 +382,46 @@ class BookmarkViewModelTest {
     )
     vm.addBookmark("   ")
     coVerify(exactly = 0) { bookmarkRepo.addBookmarkAtBookPosition(any(), any(), any()) }
+  }
+
+  @Test
+  fun `stays loading until the bookmark repository emits`() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val theBook = book(offset = 0)
+    val repo = mockk<BookRepository>(relaxed = true) {
+      coEvery { get(bookId) } coAnswers {
+        gate.await()
+        theBook
+      }
+      every { flow(bookId) } returns MutableStateFlow(theBook)
+    }
+    val bookmarkRepo = mockk<BookmarkRepo>(relaxed = true) {
+      coEvery { bookmarks(theBook.content) } returns emptyList()
+    }
+    val overrideRepo = mockk<ChapterNameOverrideRepo>(relaxed = true) {
+      every { overridesForBook(bookId) } returns MutableStateFlow(emptyList())
+    }
+    val vm = BookmarkViewModel(
+      currentBookStore = mockk(relaxed = true),
+      repo = repo,
+      bookmarkRepo = bookmarkRepo,
+      chapterNameOverrideRepo = overrideRepo,
+      playStateManager = mockk(relaxed = true),
+      playerController = mockk(relaxed = true),
+      currentBookResolver = mockk(relaxed = true),
+      navigator = mockk(relaxed = true),
+      bookId = bookId,
+    )
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) { vm.viewState() }.test {
+      val initial = awaitItem()
+      assertEquals(true, initial.isLoading)
+      assertEquals(0, initial.bookmarks.size)
+
+      gate.complete(Unit)
+      var loaded = awaitItem()
+      while (loaded.isLoading) loaded = awaitItem()
+      assertEquals(0, loaded.bookmarks.size)
+    }
   }
 }

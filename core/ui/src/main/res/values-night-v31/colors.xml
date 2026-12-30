@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="dynamic_primary40">@android:color/system_accent1_600</color>
+  <!-- Dark scheme primary stays on a light accent tone; the day 600 tone disappears on dark surfaces. -->
+  <color name="dynamic_primary40">@android:color/system_accent1_200</color>
 </resources>

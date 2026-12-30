@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -49,7 +50,8 @@ internal fun CoverContents(
 private fun ErrorContent(onRetry: () -> Unit) {
   Column(
     modifier = Modifier
-      .fillMaxSize(),
+      .fillMaxSize()
+      .safeDrawingPadding(),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
@@ -68,7 +70,8 @@ private fun ErrorContent(onRetry: () -> Unit) {
 private fun LoadingContent() {
   Box(
     modifier = Modifier
-      .fillMaxSize(),
+      .fillMaxSize()
+      .safeDrawingPadding(),
   ) {
     CircularProgressIndicator(Modifier.align(Alignment.Center))
   }
@@ -82,7 +85,10 @@ private fun ItemsContent(
   val items = viewState.items
   LazyVerticalStaggeredGrid(
     columns = StaggeredGridCells.Adaptive(minSize = 150.dp),
-    contentPadding = PaddingValues(top = 96.dp),
+    modifier = Modifier
+      .fillMaxSize()
+      .safeDrawingPadding(),
+    contentPadding = PaddingValues(top = CoverSearchBarClearance, bottom = 8.dp),
     content = {
       items(
         count = items.itemCount,
@@ -114,3 +120,7 @@ private fun CoverImage(
     placeholder = ColorPainter(MaterialTheme.colorScheme.onSurfaceVariant),
   )
 }
+
+// The search bar floats over the grid: clear its 56dp field plus a little breathing room.
+// The status bar inset comes from safeDrawingPadding on the grid itself.
+private val CoverSearchBarClearance = 72.dp

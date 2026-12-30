@@ -99,6 +99,11 @@
     <string name="media_session_root">Todos los audiolibros</string>
     <string name="migration_delete_dialog_content">Una vez que elimines las posiciones antiguas, no podrás recuperar tus antiguas posiciones de reproducción.</string>
     <string name="search_hint">¿Qué estás buscando?</string>
+    <string name="search_empty_title">Buscá en tu biblioteca</string>
+    <string name="search_empty_hint">Encontrá libros por título o autor.</string>
+    <string name="search_no_results_title">Sin resultados para «%1$s»</string>
+    <string name="search_no_results_hint">Probá con otro título o autor.</string>
+    <string name="search_clear">Limpiar búsqueda</string>
     <string name="battery_optimization_rationale">Debido a tus restricciones de energía, pueden ocurrir interrupciones en la reproducción.</string>
     <string name="media_session_recent">Reciente</string>
     <string name="pause">Pausar</string>
@@ -663,4 +668,5 @@
     <string name="library_empty_shelf">Estantería vacía</string>
     <string name="library_series_saved">Serie guardada</string>
     <string name="library_series_ungrouped">Libros desagrupados</string>
+    <string name="developer_menu_unlocked">Menú de desarrollador desbloqueado</string>
 </resources>
