@@ -29,8 +29,8 @@ class SettingsAccessibilityStringsTest {
     en.getString(StringsR.string.pref_sleep_knock_threshold_value, 7, 10) shouldBe "Level 7 of 10"
     es.getString(StringsR.string.pref_sleep_knock_threshold_value, 7, 10) shouldBe "Nivel 7 de 10"
 
-    en.getString(StringsR.string.pref_sleep_tail_percent, 80) shouldBe "Counted until 80% of the timer"
-    es.getString(StringsR.string.pref_sleep_tail_percent, 80) shouldBe "Cuenta hasta el 80% del temporizador"
+    en.getString(StringsR.string.pref_sleep_tail_percent, 80, 20) shouldBe "Counts first 80% · last 20% uncounted"
+    es.getString(StringsR.string.pref_sleep_tail_percent, 80, 20) shouldBe "Cuenta el primer 80 % · el último 20 % no cuenta"
 
     en.getQuantityString(StringsR.plurals.pref_sleep_tail_minutes, 5, 5) shouldBe "The last 5 minutes do not count"
     es.getQuantityString(StringsR.plurals.pref_sleep_tail_minutes, 5, 5) shouldBe "Los últimos 5 minutos no cuentan"
