@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Data
 import androidx.work.ForegroundInfo
 import androidx.work.ListenableWorker
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -23,8 +24,11 @@ import voice.core.data.repo.RemoteBookRepo
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.remote.RemoteCredentials
 import voice.core.scanner.MediaScanTrigger
+import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CancellationException
 
 @RunWith(AndroidJUnit4::class)
 class BookDownloadTest {
@@ -87,5 +91,70 @@ class BookDownloadTest {
 
     result shouldBe ListenableWorker.Result.failure()
     coVerify { bookRepo.setState("src1", "a.m4b", DownloadState.Failed, null) }
+  }
+
+  @Test
+  fun `transient io failures retry until attempts are exhausted then mark failed`() = runTest {
+    coEvery { downloader.download(any(), any(), any(), any(), any(), any()) } throws IOException("timeout")
+    val download = BookDownload(graph)
+
+    for (attempt in 0..1) {
+      download.run(UUID.randomUUID(), "src1", "a.m4b", attempt = attempt, hooks = hooks()) shouldBe
+        ListenableWorker.Result.retry()
+      coVerify(exactly = 0) { bookRepo.setState("src1", "a.m4b", DownloadState.Failed, null) }
+    }
+
+    download.run(UUID.randomUUID(), "src1", "a.m4b", attempt = 2, hooks = hooks()) shouldBe
+      ListenableWorker.Result.failure()
+
+    coVerify(exactly = 3) { bookRepo.setState("src1", "a.m4b", DownloadState.Downloading, null) }
+    coVerify(exactly = 1) { bookRepo.setState("src1", "a.m4b", DownloadState.Failed, null) }
+    coVerify(exactly = 0) { bookRepo.setState("src1", "a.m4b", DownloadState.Downloaded, any()) }
+  }
+
+  @Test
+  fun `cancellation leaves the book downloading and is rethrown`() = runTest {
+    coEvery { downloader.download(any(), any(), any(), any(), any(), any()) } throws CancellationException("stopped")
+
+    val error = shouldThrow<CancellationException> {
+      BookDownload(graph).run(UUID.randomUUID(), "src1", "a.m4b", attempt = 0, hooks = hooks())
+    }
+
+    error.message shouldBe "stopped"
+    coVerify(exactly = 1) { bookRepo.setState("src1", "a.m4b", DownloadState.Downloading, null) }
+    coVerify(exactly = 0) { bookRepo.setState("src1", "a.m4b", DownloadState.Failed, null) }
+    coVerify(exactly = 0) { bookRepo.setState("src1", "a.m4b", DownloadState.Downloaded, any()) }
+  }
+
+  @Test
+  fun `a failure on the second of two files retries without marking the book downloaded`() = runTest {
+    val multiFileBook = book.copy(
+      relativePath = "book",
+      displayName = "book",
+      files = listOf(
+        RemoteFile("a.m4b", 3, null),
+        RemoteFile("b.m4b", 4, null),
+      ),
+    )
+    coEvery { bookRepo.get("src1", "book") } returns multiFileBook
+    val attemptedTargets = mutableListOf<String>()
+    coEvery { downloader.download(any(), any(), any(), any(), any(), any()) } answers {
+      val target = thirdArg<File>()
+      attemptedTargets += target.name
+      if (target.name == "b.m4b") throw IOException("second file failed")
+    }
+
+    val result = BookDownload(graph).run(
+      workId = UUID.randomUUID(),
+      sourceId = "src1",
+      relativePath = "book",
+      attempt = 0,
+      hooks = hooks(),
+    )
+
+    result shouldBe ListenableWorker.Result.retry()
+    attemptedTargets shouldBe listOf("a.m4b", "b.m4b")
+    coVerify(exactly = 0) { bookRepo.setState("src1", "book", DownloadState.Downloaded, any()) }
+    coVerify(exactly = 0) { bookRepo.setState("src1", "book", DownloadState.Failed, null) }
   }
 }

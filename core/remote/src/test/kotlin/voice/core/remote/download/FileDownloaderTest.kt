@@ -19,7 +19,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import voice.core.remote.webdav.WebDavClient
+import voice.core.remote.webdav.WebDavException
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class FileDownloaderTest {
@@ -125,6 +127,44 @@ class FileDownloaderTest {
       downloader.download(server.url("/a.m4b"), null, target, expectedSize = 100, maxBytes = 50)
     }
 
+    File(target.path + ".part").exists().shouldBeFalse()
+  }
+
+  @Test
+  fun `server error leaves neither the target nor a part file`() = runTest {
+    server.enqueue(MockResponse.Builder().code(404).build())
+    val target = target()
+
+    val error = shouldThrow<WebDavException> {
+      downloader.download(server.url("/missing.m4b"), null, target, expectedSize = body.length.toLong())
+    }
+
+    error.code shouldBe 404
+    target.exists().shouldBeFalse()
+    File(target.path + ".part").exists().shouldBeFalse()
+  }
+
+  @Test
+  fun `a response timeout fails without creating the target or part`() = runTest {
+    server.enqueue(
+      MockResponse.Builder()
+        .code(200)
+        .body(body)
+        .headersDelay(1, TimeUnit.SECONDS)
+        .build(),
+    )
+    val shortTimeoutClient = OkHttpClient.Builder()
+      .readTimeout(150, TimeUnit.MILLISECONDS)
+      .retryOnConnectionFailure(false)
+      .build()
+    val target = target("timeout.m4b")
+
+    shouldThrow<IOException> {
+      FileDownloader(WebDavClient(shortTimeoutClient))
+        .download(server.url("/slow.m4b"), null, target, expectedSize = body.length.toLong())
+    }
+
+    target.exists().shouldBeFalse()
     File(target.path + ".part").exists().shouldBeFalse()
   }
 

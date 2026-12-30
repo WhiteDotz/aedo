@@ -6,6 +6,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -101,22 +102,31 @@ class SleepTimerImpl internal constructor(
     Logger.i("Temporizador de sueño activado: ${mode.describe()}")
 
     job = scope.launch {
-      when (mode) {
-        is SleepTimerMode.TimedWithDuration -> {
-          startCountdown(mode.duration)
+      try {
+        when (mode) {
+          is SleepTimerMode.TimedWithDuration -> {
+            startCountdown(mode.duration)
+          }
+          SleepTimerMode.TimedWithDefault -> {
+            val pref = sleepTimerPreferenceStore.data.first()
+            startCountdown(pref.duration)
+          }
+          is SleepTimerMode.EndOfChapter -> {
+            _state.value = SleepTimerState.Enabled.WithEndOfChapter(mode.chapters)
+            // A chapter timer has no countdown to expire, so without this it stays armed forever when
+            // the boundary never arrives — the book ends first, or the user just stops listening. It
+            // would then fire in some later session, and meanwhile block the automatic bedtime timer,
+            // which refuses to arm while a timer is active.
+            disableWhenPlaybackStopsForGood()
+          }
         }
-        SleepTimerMode.TimedWithDefault -> {
-          val pref = sleepTimerPreferenceStore.data.first()
-          startCountdown(pref.duration)
-        }
-        is SleepTimerMode.EndOfChapter -> {
-          _state.value = SleepTimerState.Enabled.WithEndOfChapter(mode.chapters)
-          // A chapter timer has no countdown to expire, so without this it stays armed forever when
-          // the boundary never arrives — the book ends first, or the user just stops listening. It
-          // would then fire in some later session, and meanwhile block the automatic bedtime timer,
-          // which refuses to arm while a timer is active.
-          disableWhenPlaybackStopsForGood()
-        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        // A DataStore read (preferences or fade-out) can fail before the countdown starts. Leaving
+        // the timer Enabled would block the automatic bedtime timer forever; clean up like disable().
+        Logger.e(e, "Sleep timer failed; disarming")
+        disable()
       }
     }
   }

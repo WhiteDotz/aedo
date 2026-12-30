@@ -75,12 +75,6 @@
             path="datastore/sleepStop.tmp" />
         <exclude
             domain="file"
-            path="datastore/sleepTimerStart" />
-        <exclude
-            domain="file"
-            path="datastore/sleepTimerStart.tmp" />
-        <exclude
-            domain="file"
             path="datastore/sleepTimerChain" />
         <exclude
             domain="file"
@@ -168,12 +162,6 @@
         <exclude
             domain="file"
             path="datastore/sleepStop.tmp" />
-        <exclude
-            domain="file"
-            path="datastore/sleepTimerStart" />
-        <exclude
-            domain="file"
-            path="datastore/sleepTimerStart.tmp" />
         <exclude
             domain="file"
             path="datastore/sleepTimerChain" />

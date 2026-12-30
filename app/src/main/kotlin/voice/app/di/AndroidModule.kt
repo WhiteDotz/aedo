@@ -41,7 +41,8 @@ interface AndroidModule {
   @Provides
   @SingleIn(AppScope::class)
   fun json(): Json {
-    return Json.Default
+    // DataStore files may come from a newer build; unknown fields must not reset the store.
+    return Json { ignoreUnknownKeys = true }
   }
 
   @Provides

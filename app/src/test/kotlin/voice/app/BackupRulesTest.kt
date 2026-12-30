@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
@@ -78,6 +80,48 @@ class BackupRulesTest {
         assertEquals(expected, excludes.cloudBackup)
         assertEquals(expected, excludes.deviceTransfer)
       }
+  }
+
+  @Test
+  fun secretStoresStayOutsideBackupRulesAndNoBackupTree() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val secretStores = listOf(
+      "remoteCredentials",
+      "deviceLabel",
+      "folderSyncProfile",
+      "folderSyncDeviceId",
+    )
+    val fullPaths = context.resources.getXml(R.xml.full_backup_content).use { it.rulePaths() }
+    val extractionPaths = context.resources.getXml(R.xml.data_extraction_rules).use { it.rulePaths() }
+
+    secretStores.forEach { store ->
+      assertFalse("$store must not appear in full_backup_content", fullPaths.any { it.contains(store) })
+      assertFalse("$store must not appear in data_extraction_rules", extractionPaths.any { it.contains(store) })
+    }
+
+    // The no-backup stores and FolderSync identity files live under noBackupFilesDir; the rules only
+    // include filesDir-backed paths such as datastore/, so the two roots must stay disjoint.
+    val filesDir = context.filesDir.canonicalFile
+    val noBackupDir = context.noBackupFilesDir.canonicalFile
+    assertFalse(noBackupDir.toPath().startsWith(filesDir.toPath()))
+    assertTrue(fullPaths.any { it == "datastore/" })
+    assertTrue(extractionPaths.any { it == "datastore/" })
+  }
+
+  /** Every path attribute in either <include> or <exclude> elements, in either section. */
+  private fun XmlPullParser.rulePaths(): Set<String> {
+    val paths = mutableSetOf<String>()
+    var eventType = next()
+    while (eventType != XmlPullParser.END_DOCUMENT) {
+      if (
+        eventType == XmlPullParser.START_TAG &&
+        (name == "include" || name == "exclude")
+      ) {
+        getAttributeValue(null, "path")?.let(paths::add)
+      }
+      eventType = next()
+    }
+    return paths
   }
 
   private fun XmlPullParser.fullBackupExcludes(): Set<String> {
@@ -194,7 +238,6 @@ class BackupRulesTest {
       "datastore/snapshotBackupState",
       "datastore/openListeningSession",
       "datastore/sleepStop",
-      "datastore/sleepTimerStart",
       "datastore/sleepTimerChain",
       "datastore/sleepTimerSnapshot",
     )

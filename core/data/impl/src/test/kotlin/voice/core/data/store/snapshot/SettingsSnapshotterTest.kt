@@ -8,6 +8,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import voice.core.data.GridMode
+import voice.core.data.LockscreenSecondaryTextMode
+import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.PlaybackToolbarAction
 import voice.core.data.ThemeMode
@@ -38,6 +40,9 @@ class SettingsSnapshotterTest {
     val globalVolumeGain = MemoryDataStore<Float?>(null)
     val experimentalPersistence = MemoryDataStore(false)
     val ignoreFileTags = MemoryDataStore(false)
+    val lockscreenSliderMode = MemoryDataStore(LockscreenSliderMode.CHAPTER)
+    val lockscreenSecondaryTextMode = MemoryDataStore(LockscreenSecondaryTextMode.CHAPTER)
+    val downloadsOnlyUnmetered = MemoryDataStore(true)
 
     fun snapshotter() = SettingsSnapshotter(
       darkTheme = darkTheme,
@@ -55,6 +60,9 @@ class SettingsSnapshotterTest {
       globalVolumeGain = globalVolumeGain,
       experimentalPersistence = experimentalPersistence,
       ignoreFileTags = ignoreFileTags,
+      lockscreenSliderMode = lockscreenSliderMode,
+      lockscreenSecondaryTextMode = lockscreenSecondaryTextMode,
+      downloadsOnlyUnmetered = downloadsOnlyUnmetered,
       json = snapshotTestJson,
     )
   }
@@ -152,6 +160,32 @@ class SettingsSnapshotterTest {
     emissions shouldBe 2
 
     job.cancel()
+  }
+
+  @Test
+  fun `portable backup restores lockscreen modes and downloads-only-unmetered`() = runTest {
+    val source = Stores()
+    source.lockscreenSliderMode.updateData { LockscreenSliderMode.AUDIOBOOK }
+    source.lockscreenSecondaryTextMode.updateData { LockscreenSecondaryTextMode.AUTHOR }
+    source.downloadsOnlyUnmetered.updateData { false }
+
+    val captured = source.snapshotter().capture()
+    val target = Stores()
+    target.snapshotter().apply(captured)
+
+    target.lockscreenSliderMode.data.first() shouldBe LockscreenSliderMode.AUDIOBOOK
+    target.lockscreenSecondaryTextMode.data.first() shouldBe LockscreenSecondaryTextMode.AUTHOR
+    target.downloadsOnlyUnmetered.data.first() shouldBe false
+  }
+
+  @Test
+  fun `a snapshot from before lockscreen and network settings keeps their defaults`() = runTest {
+    val target = Stores()
+    target.snapshotter().apply(mapOf("darkTheme" to "true"))
+
+    target.lockscreenSliderMode.data.first() shouldBe LockscreenSliderMode.CHAPTER
+    target.lockscreenSecondaryTextMode.data.first() shouldBe LockscreenSecondaryTextMode.CHAPTER
+    target.downloadsOnlyUnmetered.data.first() shouldBe true
   }
 
   @Test

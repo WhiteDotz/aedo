@@ -11,4 +11,6 @@ dependencies {
   implementation(projects.core.ui)
   implementation(projects.core.data.api)
   implementation(projects.core.playback)
+
+  testImplementation(libs.molecule)
 }

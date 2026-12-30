@@ -65,6 +65,8 @@ class RemoteCredentialsEncryptionTest {
     val raw = datastoreFile(fileName).readText()
     raw.contains("hunter2-secret").shouldBeFalse()
     raw.contains("casa").shouldBeFalse()
+    datastoreFile(fileName).exists().shouldBe(true)
+    File(context.filesDir, "datastore/$fileName").exists().shouldBe(false)
   }
 
   @Test

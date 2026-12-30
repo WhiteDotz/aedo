@@ -2,6 +2,8 @@ package voice.core.data.store.snapshot
 
 import kotlinx.serialization.json.Json
 import voice.core.data.GridMode
+import voice.core.data.LockscreenSecondaryTextMode
+import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.PlaybackToolbarAction
 import voice.core.data.ThemeMode
@@ -35,5 +37,8 @@ internal fun testSettingsSnapshotter(): SettingsSnapshotter = SettingsSnapshotte
   globalVolumeGain = MemoryDataStore(null),
   experimentalPersistence = MemoryDataStore(false),
   ignoreFileTags = MemoryDataStore(false),
+  lockscreenSliderMode = MemoryDataStore(LockscreenSliderMode.CHAPTER),
+  lockscreenSecondaryTextMode = MemoryDataStore(LockscreenSecondaryTextMode.CHAPTER),
+  downloadsOnlyUnmetered = MemoryDataStore(true),
   json = snapshotTestJson,
 )

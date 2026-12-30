@@ -15,6 +15,8 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import voice.core.data.GridMode
+import voice.core.data.LockscreenSecondaryTextMode
+import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.PlaybackToolbarAction
 import voice.core.data.ThemeMode
@@ -22,11 +24,14 @@ import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.BooksPerRowStore
 import voice.core.data.store.DarkThemeStore
+import voice.core.data.store.DownloadsOnlyUnmeteredStore
 import voice.core.data.store.ExperimentalPlaybackPersistenceStore
 import voice.core.data.store.FadeOutStore
 import voice.core.data.store.GlobalVolumeGainStore
 import voice.core.data.store.GridModeStore
 import voice.core.data.store.IgnoreFileTagsStore
+import voice.core.data.store.LockscreenSecondaryTextModeStore
+import voice.core.data.store.LockscreenSliderModeStore
 import voice.core.data.store.MediaButtonDoubleClickHandlerStore
 import voice.core.data.store.MediaButtonTripleClickHandlerStore
 import voice.core.data.store.PlaybackToolbarActionsStore
@@ -61,6 +66,9 @@ internal class SettingsSnapshotter(
   @GlobalVolumeGainStore globalVolumeGain: DataStore<Float?>,
   @ExperimentalPlaybackPersistenceStore experimentalPersistence: DataStore<Boolean>,
   @IgnoreFileTagsStore ignoreFileTags: DataStore<Boolean>,
+  @LockscreenSliderModeStore lockscreenSliderMode: DataStore<LockscreenSliderMode>,
+  @LockscreenSecondaryTextModeStore lockscreenSecondaryTextMode: DataStore<LockscreenSecondaryTextMode>,
+  @DownloadsOnlyUnmeteredStore downloadsOnlyUnmetered: DataStore<Boolean>,
   @SnapshotJson private val json: Json,
 ) {
 
@@ -93,6 +101,9 @@ internal class SettingsSnapshotter(
     Entry("globalVolumeGain", globalVolumeGain, Float.serializer().nullable),
     Entry("experimentalPlaybackPersistence", experimentalPersistence, Boolean.serializer()),
     Entry("ignoreFileTags", ignoreFileTags, Boolean.serializer()),
+    Entry("lockscreenSliderMode", lockscreenSliderMode, LockscreenSliderMode.serializer()),
+    Entry("lockscreenSecondaryTextMode", lockscreenSecondaryTextMode, LockscreenSecondaryTextMode.serializer()),
+    Entry("downloadsOnlyUnmetered", downloadsOnlyUnmetered, Boolean.serializer()),
   )
 
   suspend fun capture(): Map<String, String> = entries.associate { it.capture() }

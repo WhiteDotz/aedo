@@ -7,6 +7,7 @@ import app.cash.turbine.test
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.Runs
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -14,8 +15,10 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import voice.core.common.AppInfoProvider
@@ -25,12 +28,19 @@ import voice.core.data.LockscreenSecondaryTextMode
 import voice.core.data.LockscreenSliderMode
 import voice.core.data.MediaButtonClickAction
 import voice.core.data.ThemeMode
+import voice.core.data.remote.RemoteSource
+import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.data.sleeptimer.SleepZoneMode
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.scanner.MediaScanTrigger
 import voice.core.sleeptimer.KnockDetector
 import voice.navigation.Destination
 import voice.navigation.Navigator
+import voice.navigation.Origin
+import java.time.Instant
+import java.time.LocalTime
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class SettingsViewModelTest {
@@ -42,6 +52,7 @@ class SettingsViewModelTest {
   private val gridModeStore = MemoryDataStore(GridMode.GRID)
   private val booksPerRowStore = MemoryDataStore(2)
   private val sleepTimerPreferenceStore = MemoryDataStore(SleepTimerPreference.Default)
+  private val fadeOutStore = MemoryDataStore(10.seconds)
   private val navigator = mockk<Navigator> {
     every { goTo(any()) } just Runs
   }
@@ -58,6 +69,7 @@ class SettingsViewModelTest {
   private val showCharacterListStore = MemoryDataStore(false)
   private val mediaScanTrigger = mockk<MediaScanTrigger>(relaxed = true)
   private val knockDetector = mockk<KnockDetector>(relaxed = true)
+  private val remoteSources = mockk<RemoteSourceRepo>(relaxed = true)
 
   private val viewModel = SettingsViewModel(
     themeModeStore = themeModeStore,
@@ -68,7 +80,7 @@ class SettingsViewModelTest {
     gridModeStore = gridModeStore,
     booksPerRowStore = booksPerRowStore,
     sleepTimerPreferenceStore = sleepTimerPreferenceStore,
-    fadeOutStore = MemoryDataStore(10.seconds),
+    fadeOutStore = fadeOutStore,
     folderPickerInSettingsFeatureFlag = folderPickerFeatureFlag,
     mediaButtonDoubleClickHandlerStore = mediaButtonDoubleClickHandlerStore,
     mediaButtonTripleClickHandlerStore = mediaButtonTripleClickHandlerStore,
@@ -78,7 +90,7 @@ class SettingsViewModelTest {
     ignoreFileTagsStore = ignoreFileTagsStore,
     showCharacterListStore = showCharacterListStore,
     mediaScanTrigger = mediaScanTrigger,
-    remoteSources = mockk(relaxed = true),
+    remoteSources = remoteSources,
     knockDetector = knockDetector,
     dispatcherProvider = DispatcherProvider(scope.coroutineContext, scope.coroutineContext, scope.coroutineContext),
   )
@@ -179,6 +191,169 @@ class SettingsViewModelTest {
 
       awaitItem().lockscreenSecondaryTextMode shouldBe LockscreenSecondaryTextMode.AUTHOR
     }
+  }
+
+  @Test
+  fun `auto sleep timer settings persist`() = scope.runTest {
+    viewModel.setAutoSleepTimer(true)
+    viewModel.setAutoSleepTimerStart(LocalTime.of(21, 30))
+    viewModel.setAutoSleepTimerEnd(LocalTime.of(5, 45))
+    viewModel.setAutoSleepTimerDuration(45)
+    advanceUntilIdle()
+
+    sleepTimerPreferenceStore.data.first().let { prefs ->
+      prefs.autoSleepTimerEnabled shouldBe true
+      prefs.autoSleepStartTime shouldBe LocalTime.of(21, 30)
+      prefs.autoSleepEndTime shouldBe LocalTime.of(5, 45)
+      prefs.duration shouldBe 45.minutes
+    }
+
+    viewModel.setAutoSleepTimer(false)
+    advanceUntilIdle()
+    sleepTimerPreferenceStore.data.first().autoSleepTimerEnabled shouldBe false
+  }
+
+  @Test
+  fun `sleep fade out clamps to the supported range and persists`() = scope.runTest {
+    viewModel.setSleepFadeOutSeconds(-5)
+    advanceUntilIdle()
+    fadeOutStore.data.first() shouldBe 0.seconds
+
+    viewModel.setSleepFadeOutSeconds(500)
+    advanceUntilIdle()
+    fadeOutStore.data.first() shouldBe 120.seconds
+
+    viewModel.setSleepFadeOutSeconds(45)
+    advanceUntilIdle()
+    fadeOutStore.data.first() shouldBe 45.seconds
+  }
+
+  @Test
+  fun `sleep tail wake window and extension settings clamp and persist`() = scope.runTest {
+    viewModel.setSleepTailMode(SleepZoneMode.TIME)
+    viewModel.setSleepTailCountedPercent(-10)
+    viewModel.setSleepTailUncountedMinutes(0)
+    viewModel.setSleepWakeWindowMinutes(99)
+    viewModel.setSleepExtensionMinutes(-4)
+    viewModel.setSleepShakeEnabled(false)
+    viewModel.setSleepKnockEnabled(true)
+    advanceUntilIdle()
+
+    sleepTimerPreferenceStore.data.first().let { prefs ->
+      prefs.zoneMode shouldBe SleepZoneMode.TIME
+      prefs.zoneCountedPercent shouldBe 0
+      prefs.zoneUncountedMinutes shouldBe 1
+      prefs.wakeWindowMinutes shouldBe 10
+      prefs.extensionMinutes shouldBe 0
+      prefs.shakeEnabled shouldBe false
+      prefs.knockEnabled shouldBe true
+    }
+
+    viewModel.setSleepTailCountedPercent(500)
+    viewModel.setSleepTailUncountedMinutes(500)
+    viewModel.setSleepWakeWindowMinutes(0)
+    viewModel.setSleepExtensionMinutes(500)
+    advanceUntilIdle()
+
+    sleepTimerPreferenceStore.data.first().let { prefs ->
+      prefs.zoneCountedPercent shouldBe 100
+      prefs.zoneUncountedMinutes shouldBe 120
+      prefs.wakeWindowMinutes shouldBe 1
+      prefs.extensionMinutes shouldBe 60
+    }
+  }
+
+  @Test
+  fun `knock threshold clamps to the shared scale and persists`() = scope.runTest {
+    viewModel.setSleepKnockThreshold(0)
+    advanceUntilIdle()
+    sleepTimerPreferenceStore.data.first().knockThresholdLevel shouldBe 1
+
+    viewModel.setSleepKnockThreshold(99)
+    advanceUntilIdle()
+    sleepTimerPreferenceStore.data.first().knockThresholdLevel shouldBe 10
+
+    viewModel.setSleepKnockThreshold(7)
+    advanceUntilIdle()
+    sleepTimerPreferenceStore.data.first().knockThresholdLevel shouldBe 7
+  }
+
+  @Test
+  fun `knock meter asks the detector again on every read after permission changes`() = scope.runTest {
+    val first = flowOf(100.0)
+    val granted = flowOf(250.0)
+    var current: Flow<Double> = first
+    every { knockDetector.meter() } answers { current }
+
+    viewModel.knockMeter().first() shouldBe 100.0
+    current = granted
+    viewModel.knockMeter().first() shouldBe 250.0
+
+    verify(exactly = 2) { knockDetector.meter().let { } }
+  }
+
+  @Test
+  fun `ignore tags waits for confirmation before persisting and rescanning`() = scope.runTest {
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) { viewModel.viewState() }.test {
+      awaitItem().ignoreFileTags shouldBe false
+
+      viewModel.setIgnoreFileTags(true)
+      val pending = awaitItem()
+      pending.dialog shouldBe SettingsViewState.Dialog.IgnoreFileTagsConfirm(true)
+      ignoreFileTagsStore.data.first() shouldBe false
+      verify(exactly = 0) { mediaScanTrigger.scan(any(), any(), any()) }
+
+      viewModel.confirmIgnoreFileTagsChange()
+      var confirmed = awaitItem()
+      while (confirmed.dialog != null || !confirmed.ignoreFileTags) confirmed = awaitItem()
+
+      confirmed.dialog shouldBe null
+      confirmed.ignoreFileTags shouldBe true
+      ignoreFileTagsStore.data.first() shouldBe true
+      verify(exactly = 1) {
+        mediaScanTrigger.scan(restartIfScanning = true, forceReParse = true, skipIfCompletedWithin = null)
+      }
+    }
+  }
+
+  @Test
+  fun `settings navigation opens backup hidden books remote sources and stats`() {
+    viewModel.openBackup()
+    viewModel.openHiddenBooks()
+    viewModel.openRemoteSources()
+    viewModel.openListeningStats()
+
+    verify(exactly = 1) { navigator.goTo(Destination.BackupRestore) }
+    verify(exactly = 1) { navigator.goTo(Destination.HiddenBooks) }
+    verify(exactly = 1) { navigator.goTo(Destination.RemoteSources) }
+    verify(exactly = 1) { navigator.goTo(Destination.ListeningStatistics) }
+  }
+
+  @Test
+  fun `openProfile falls back to remote sources when there is no source`() = scope.runTest {
+    coEvery { remoteSources.all() } returns emptyList()
+
+    viewModel.openProfile()
+    advanceUntilIdle()
+
+    verify { navigator.goTo(Destination.RemoteSources) }
+  }
+
+  @Test
+  fun `openProfile opens the first source profile picker`() = scope.runTest {
+    val source = RemoteSource(
+      id = "src1",
+      label = "hp",
+      baseUrl = "http://h:5010/",
+      username = "casa",
+      addedAt = Instant.EPOCH,
+    )
+    coEvery { remoteSources.all() } returns listOf(source)
+
+    viewModel.openProfile()
+    advanceUntilIdle()
+
+    verify { navigator.goTo(Destination.ProfilePicker("src1", Origin.Default)) }
   }
 
   @Test
