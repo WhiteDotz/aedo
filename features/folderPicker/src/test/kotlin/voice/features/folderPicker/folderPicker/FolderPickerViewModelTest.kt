@@ -1,6 +1,6 @@
 package voice.features.folderPicker.folderPicker
 
-import androidx.core.net.toUri
+import android.net.Uri
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.Test
@@ -15,7 +15,7 @@ class FolderPickerViewModelTest {
   private val viewModel = FolderPickerViewModel(audiobookFolders, navigator)
   private val item = FolderPickerViewState.Item(
     name = "Books",
-    id = "content://tree/primary%3ABooks".toUri(),
+    id = mockk<Uri>(),
     folderType = FolderType.Root,
     bookCount = 3,
   )
