@@ -762,6 +762,7 @@ class SleepTimerImplTest {
       progressGate = progressGate,
       knockDetector = knockDetector,
       fadeOutStore = MemoryDataStore(2.seconds),
+      sleepTimerSnapshotStore = MemoryDataStore<SleepTimerSnapshot?>(null),
       dispatcherProvider = DispatcherProvider(testDispatcher, testDispatcher, testDispatcher),
     )
 
