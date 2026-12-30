@@ -63,7 +63,7 @@ jobs:
           debug-keystore-base64: ${{ secrets.AEDO_DEBUG_KEYSTORE_BASE64 }}
       - name: Run Unit Tests + Lint + Build Debug APK
         run: >-
-          ./gradlew voiceUnitTest lintKotlin :app:assembleLibreDebug
+          ./gradlew voiceUnitTest lintKotlin :app:assembleLibreDebug :app:assembleLibreDebugAndroidTest
           "-Pvoice.debugVersionName=0.1.0-debug-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
           "-Pvoice.debugVersionCode=${GITHUB_RUN_NUMBER}"
       - name: Publish JUnit Report
@@ -109,5 +109,13 @@ jobs:
           path: |
             app/build/outputs/apk/libre/debug/*.apk
             app/build/outputs/apk/libre/debug/build-metadata.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload libreDebug instrumentation APK
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: success()
+        with:
+          name: aedo-libre-debug-androidtest-apk
+          path: app/build/outputs/apk/androidTest/libre/debug/*.apk
           if-no-files-found: error
           retention-days: 7
