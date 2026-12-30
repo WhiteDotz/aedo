@@ -95,7 +95,7 @@ class BookDownloadTest {
 
   @Test
   fun `transient io failures retry until attempts are exhausted then mark failed`() = runTest {
-    coEvery { downloader.download(any(), any(), any(), any(), any()) } throws IOException("timeout")
+    coEvery { downloader.download(any(), any(), any(), any(), any(), any()) } throws IOException("timeout")
     val download = BookDownload(graph)
 
     for (attempt in 0..1) {
@@ -114,7 +114,7 @@ class BookDownloadTest {
 
   @Test
   fun `cancellation leaves the book downloading and is rethrown`() = runTest {
-    coEvery { downloader.download(any(), any(), any(), any(), any()) } throws CancellationException("stopped")
+    coEvery { downloader.download(any(), any(), any(), any(), any(), any()) } throws CancellationException("stopped")
 
     val error = shouldThrow<CancellationException> {
       BookDownload(graph).run(UUID.randomUUID(), "src1", "a.m4b", attempt = 0, hooks = hooks())
@@ -138,7 +138,7 @@ class BookDownloadTest {
     )
     coEvery { bookRepo.get("src1", "book") } returns multiFileBook
     val attemptedTargets = mutableListOf<String>()
-    coEvery { downloader.download(any(), any(), any(), any(), any()) } answers {
+    coEvery { downloader.download(any(), any(), any(), any(), any(), any()) } answers {
       val target = thirdArg<File>()
       attemptedTargets += target.name
       if (target.name == "b.m4b") throw IOException("second file failed")
