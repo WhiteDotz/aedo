@@ -83,6 +83,4 @@ public class FileDownloader(private val client: WebDavClient) {
   }
 }
 
-public class DownloadTooLargeException(
-  public val limitBytes: Long,
-) : IOException("Download exceeds the configured size limit")
+public class DownloadTooLargeException(public val limitBytes: Long) : IOException("Download exceeds the configured size limit")
