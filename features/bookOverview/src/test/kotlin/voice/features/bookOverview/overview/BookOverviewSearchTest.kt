@@ -135,9 +135,9 @@ class BookOverviewSearchTest {
       },
       playStateManager = PlayStateManager(),
       playerController = mockk<PlayerController>(),
-      currentBookStoreDataStore = MemoryStore<BookId?>(null),
-      gridModeStore = MemoryStore(GridMode.GRID),
-      booksPerRowStore = MemoryStore(2),
+      currentBookStoreDataStore = SearchMemoryStore<BookId?>(null),
+      gridModeStore = SearchMemoryStore(GridMode.GRID),
+      booksPerRowStore = SearchMemoryStore(2),
       navigator = mockk<Navigator>(),
       recentBookSearchDao = mockk<RecentBookSearchDao> {
         every { recentBookSearches() } returns MutableStateFlow(recentSearches)
@@ -161,7 +161,7 @@ class BookOverviewSearchTest {
   }
 }
 
-private class MemoryStore<T>(initial: T) : androidx.datastore.core.DataStore<T> {
+private class SearchMemoryStore<T>(initial: T) : androidx.datastore.core.DataStore<T> {
   private val value = MutableStateFlow(initial)
   override val data: kotlinx.coroutines.flow.Flow<T> get() = value
   override suspend fun updateData(transform: suspend (t: T) -> T): T = value.updateAndGet { transform(it) }
