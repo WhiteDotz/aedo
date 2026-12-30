@@ -6,6 +6,7 @@ import voice.core.data.ChapterId
 import voice.core.data.ChapterNameOverride
 
 public interface ChapterNameOverrideRepo {
+  @IgnorableReturnValue
   public fun overridesForBook(bookId: BookId): Flow<List<ChapterNameOverride>>
   public suspend fun set(
     chapterId: ChapterId,
