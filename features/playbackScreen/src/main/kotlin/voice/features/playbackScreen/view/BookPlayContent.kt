@@ -177,33 +177,35 @@ private fun PlaybackControls(
   onCurrentChapterClick: () -> Unit,
   chapterTopSpacing: Dp,
 ) {
-  viewState.chapterName?.let { chapterName ->
-    if (chapterTopSpacing > 0.dp) {
-      Spacer(modifier = Modifier.size(chapterTopSpacing))
+  Column(modifier = Modifier.fillMaxWidth()) {
+    viewState.chapterName?.let { chapterName ->
+      if (chapterTopSpacing > 0.dp) {
+        Spacer(modifier = Modifier.size(chapterTopSpacing))
+      }
+      ChapterRow(
+        chapterName = chapterName,
+        nextPreviousVisible = viewState.showPreviousNextButtons,
+        onSkipToNext = onSkipToNext,
+        onSkipToPrevious = onSkipToPrevious,
+        onCurrentChapterClick = onCurrentChapterClick,
+      )
     }
-    ChapterRow(
-      chapterName = chapterName,
-      nextPreviousVisible = viewState.showPreviousNextButtons,
-      onSkipToNext = onSkipToNext,
-      onSkipToPrevious = onSkipToPrevious,
-      onCurrentChapterClick = onCurrentChapterClick,
+    Spacer(modifier = Modifier.size(20.dp))
+    SliderRow(
+      duration = viewState.duration,
+      playedTime = viewState.playedTime,
+      listenedFraction = viewState.listenedFraction,
+      timerFraction = viewState.timerFraction,
+      onSeek = onSeek,
+    )
+    Spacer(modifier = Modifier.size(16.dp))
+    PlaybackRow(
+      playing = viewState.playing,
+      onPlayClick = onPlayClick,
+      onRewindClick = onRewindClick,
+      onFastForwardClick = onFastForwardClick,
+      seekSeconds = viewState.seekSeconds,
+      onSkipLongClick = onSkipLongClick,
     )
   }
-  Spacer(modifier = Modifier.size(20.dp))
-  SliderRow(
-    duration = viewState.duration,
-    playedTime = viewState.playedTime,
-    listenedFraction = viewState.listenedFraction,
-    timerFraction = viewState.timerFraction,
-    onSeek = onSeek,
-  )
-  Spacer(modifier = Modifier.size(16.dp))
-  PlaybackRow(
-    playing = viewState.playing,
-    onPlayClick = onPlayClick,
-    onRewindClick = onRewindClick,
-    onFastForwardClick = onFastForwardClick,
-    seekSeconds = viewState.seekSeconds,
-    onSkipLongClick = onSkipLongClick,
-  )
 }
