@@ -1,0 +1,1 @@
+First Aedo release (0.1.0). Local audiobook playback with sleep timer, listening stats, bookmarks, WebDAV and direct URL sources, and portable backup/restore. No account, ads, analytics, or DRM.

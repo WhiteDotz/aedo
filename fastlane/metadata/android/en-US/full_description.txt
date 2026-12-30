@@ -1,4 +1,4 @@
-VoicePlus is a free, open-source player for audiobooks stored on your device. Choose your audiobook folders with Android's file picker, then listen offline without creating an account.
+Aedo is a free, open-source player for audiobooks stored on your device. Choose your audiobook folders with Android's file picker, then listen offline without creating an account. You can also add WebDAV or direct URL sources.
 
 PLAYBACK
 
@@ -23,10 +23,10 @@ MAKE YOUR LIBRARY YOURS
 
 PRIVACY
 
-VoicePlus has no account, ads, analytics or crash-reporting service. Your library and listening history are stored locally. If Android system backup is enabled, eligible app data may be backed up by your configured provider. The optional online cover search sends a book title and author query to DuckDuckGo; opening a result downloads an image from its host. Cover search only runs when you choose to use it.
+Aedo has no account, ads, analytics or crash-reporting service. Your library and listening history are stored locally. If Android system backup is enabled, eligible app data may be backed up by your configured provider. The optional online cover search sends a book title and author query to DuckDuckGo; opening a result downloads an image from its host. Cover search only runs when you choose to use it.
 
-Privacy policy: https://github.com/mistermo-vibecode/VoicePlus/blob/main/PRIVACY.md
+Privacy policy: https://github.com/WhiteDotz/aedo/blob/main/PRIVACY.md
 
 OPEN SOURCE
 
-VoicePlus is a GPLv3-licensed fork of Voice by Paul Woitaschek, with additional features and changes by Mistermo. Source code: https://github.com/mistermo-vibecode/VoicePlus
+Aedo is a GPLv3-licensed fork of VoicePlus by Mistermo, itself a fork of Voice by Paul Woitaschek. Source code: https://github.com/WhiteDotz/aedo

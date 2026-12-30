@@ -15,7 +15,7 @@ VoicePlus. Sin cuenta ni DRM: biblioteca local, WebDAV y URL directa.
 ./gradlew :core:scanner:testDebugUnitTest
 
 # Suite crítica antes de empujar (playback, pantalla, persistencia,
-# backup, escaneo, temporizador de sueño)
+# backup, escaneo, remoto, bookmarks, settings, temporizador de sueño)
 ./gradlew criticalTest
 
 # Lint: debe quedar en 0 errores
@@ -51,15 +51,20 @@ para todo lo que no sea específico de Play Store.
 
 - Compilar de a un módulo a la vez. Builds pesados en paralelo agotan la RAM.
 - Emulador: `-gpu host -no-window`; sin `-no-audio`. `swiftshader_indirect`
-  segfaultea qemu al abrir la app.
+  segfaultea qemu al abrir la app. En Gradle Managed Devices el emulador corre
+  headless; pasar `-Pandroid.testoptions.manageddevices.emulator.gpu=host`.
 - `adb shell input` está bloqueado por HyperOS en el teléfono del dueño: la
   verificación de UI en dispositivo la hace una persona.
 
 ## CI
 
-`.github/workflows/ci.yml` corre screenshots, lint, unit e instrumentation.
-Hoy falla por disco lleno en el runner y por el emulador (issue #1). No
-confiar en él hasta que esté en verde.
+`.github/workflows/ci.yml` corre screenshots, lint y unit (`voiceUnitTest`,
+`lintKotlin` y `assembleLibreDebug` con APK artefacto + `build-metadata.txt`).
+Instrumentation NO está en CI: es `workflow_dispatch` en
+`.github/workflows/instrumentation.yml` (managed device API 33, best-effort en
+el runner gratuito). El APK debug de CI usa firma determinista si existe el
+secreto `AEDO_DEBUG_KEYSTORE_BASE64`; si no, cae a keystore efímero y no
+actualiza instalaciones previas.
 
 ## Flujo de trabajo
 

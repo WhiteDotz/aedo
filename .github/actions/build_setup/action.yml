@@ -1,13 +1,21 @@
 name: "Pre Build"
 inputs:
   keep-android-emulator:
-    description: "Preserve the preinstalled Android emulator binary and API 33 platform during disk cleanup."
+    description: "Preserve the preinstalled Android emulator binary, API 33 platform, and system-images/android-33 during disk cleanup."
     required: false
     default: "false"
   cache-read-only:
     description: "Override Gradle cache read-only mode ('true' or 'false'); defaults to read-only outside main."
     required: false
     default: ""
+  debug-keystore-base64:
+    description: "Optional base64-encoded JKS debug keystore (alias androiddebugkey, store/key password 'android'). Decoded to ~/.android/debug.keystore; when absent, CI falls back to an ephemeral debug keystore."
+    required: false
+    default: ""
+outputs:
+  debug_keystore_configured:
+    description: "'true' when a deterministic debug keystore was decoded, otherwise 'false'."
+    value: ${{ steps.debug_keystore.outputs.configured }}
 runs:
   using: "composite"
   steps:
@@ -17,10 +25,34 @@ runs:
         KEEP_ANDROID_EMULATOR: ${{ inputs.keep-android-emulator }}
       run: ./scripts/ci_free_disk.sh
     - name: Set up JDK
-      uses: actions/setup-java@v5
+      # Pinned to actions/setup-java v5 (commit SHA).
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
       with:
         distribution: zulu
         java-version: 21
+    - name: Configure Deterministic Debug Keystore
+      id: debug_keystore
+      shell: bash
+      env:
+        DEBUG_KEYSTORE_BASE64: ${{ inputs.debug-keystore-base64 }}
+      run: |
+        if [[ -z "${DEBUG_KEYSTORE_BASE64:-}" ]]; then
+          echo "::notice::AEDO_DEBUG_KEYSTORE_BASE64 is not set; Gradle will use an ephemeral debug keystore and the debug APK will not update an existing install in place."
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        keystore_dir="$HOME/.android"
+        keystore_path="$keystore_dir/debug.keystore"
+        mkdir -p "$keystore_dir"
+        printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
+        chmod 600 "$keystore_path"
+        if [[ ! -s "$keystore_path" ]]; then
+          echo "::error::Decoded debug keystore is empty; check AEDO_DEBUG_KEYSTORE_BASE64." >&2
+          exit 1
+        fi
+        keytool -list -keystore "$keystore_path" -storepass android -alias androiddebugkey >/dev/null
+        echo "Configured deterministic debug keystore at $keystore_path"
+        echo "configured=true" >> "$GITHUB_OUTPUT"
     - name: Bootstrap Gradle Memory and Cache Retention
       shell: bash
       run: |
@@ -39,7 +71,15 @@ runs:
         }
         EOF
     - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v5
+      # Pinned to gradle/actions/setup-gradle v5.0.2 (commit SHA).
+      uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
       with:
         cache-read-only: ${{ inputs.cache-read-only == 'true' || (inputs.cache-read-only == '' && github.ref != 'refs/heads/main') }}
         cache-cleanup: always
+    - name: Report Disk Headroom After Cache Restore
+      shell: bash
+      run: |
+        echo "=== Disk usage after Gradle cache restore ==="
+        df -h /
+        du -sh "${GRADLE_USER_HOME:-$HOME/.gradle}" 2>/dev/null || true
+        free -h

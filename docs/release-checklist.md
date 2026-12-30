@@ -9,6 +9,7 @@ the checks and device acceptance are complete.
   planning reports and generated store exports out of the public tree.
 - Review the final diff and commit identity. Use a public project identity or
   GitHub's private noreply address, and preserve contributor credits.
+- Never commit the CI debug keystore (`AEDO_DEBUG_KEYSTORE_BASE64` is a repository secret).
 
 ## Content
 
@@ -24,11 +25,15 @@ the checks and device acceptance are complete.
 
 ## Build and upgrade
 
-- Run unit tests, formatting, Android lint and critical instrumentation
-  regressions. Screenshot work is not a substitute for playback verification.
+- Run unit tests, formatting, Android lint and, when a device or emulator is
+  available, the manual critical instrumentation regressions. Screenshot work
+  is not a substitute for playback verification.
 - Choose a release versionCode higher than published builds **and** signed test
-  builds. Recheck the installed candidate before release; keep the version-code
-  changelog filename aligned with `app/build.gradle.kts`.
+  builds. Recheck the installed candidate before release; keep the
+  `versionName`/`versionCode` literals in `app/build.gradle.kts`, the tag
+  `v<versionName>`, and `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
+  aligned. The release workflow rejects a tag mismatch, missing/overlong changelog,
+  or a versionCode not greater than an earlier Aedo release tag.
 - Build signed `libreRelease` using the existing key. Verify package, signature,
   version and minified APK; test an in-place upgrade without clearing data.
 - Verify shelf/series order, covers, progress, chapter corrections, sleep-timer

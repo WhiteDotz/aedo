@@ -1,6 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
 import com.android.build.api.dsl.ManagedVirtualDevice
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -13,7 +14,16 @@ plugins {
 
 val keystoreProps = Properties()
 val keystorePropsFile = rootProject.file("signing/keystore.properties")
+val debugKeystoreFile = File(System.getProperty("user.home"), ".android/debug.keystore")
 val debugVersionNameOverride = providers.gradleProperty("voice.debugVersionName")
+val debugVersionCodeOverride = providers.gradleProperty("voice.debugVersionCode").orElse("1").map { raw ->
+  val code = raw.toIntOrNull()
+    ?: error("voice.debugVersionCode must be an integer between 1 and 2100000000, got '$raw'")
+  check(code in 1..2_100_000_000) {
+    "voice.debugVersionCode must be an integer between 1 and 2100000000, got '$raw'"
+  }
+  code
+}
 val releaseVersionNameOverride = providers.gradleProperty("voice.releaseVersionName")
 val releaseVersionCodeOverride = providers.gradleProperty("voice.releaseVersionCode")
 check(releaseVersionNameOverride.isPresent == releaseVersionCodeOverride.isPresent) {
@@ -56,8 +66,19 @@ android {
     }
   }
 
-  if (keystorePropsFile.exists()) {
-    signingConfigs {
+  signingConfigs {
+    // CI decodes AEDO_DEBUG_KEYSTORE_BASE64 to ~/.android/debug.keystore before
+    // building, so debug APKs keep a stable signature and update in place.
+    // Without that file AGP falls back to its default ephemeral debug keystore.
+    if (debugKeystoreFile.isFile) {
+      getByName("debug") {
+        storeFile = debugKeystoreFile
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
+      }
+    }
+    if (keystorePropsFile.exists()) {
       create("release") {
         storeFile = rootProject.file(keystoreProps.getProperty("storeFile") as String)
         storePassword = keystoreProps.getProperty("storePassword") as String
@@ -140,10 +161,11 @@ androidComponents {
   }
 
   onVariants(selector().withBuildType("debug")) { variant ->
-    if (debugVersionNameOverride.isPresent) {
-      variant.outputs.forEach { output ->
+    variant.outputs.forEach { output ->
+      if (debugVersionNameOverride.isPresent) {
         output.versionName.set(debugVersionNameOverride)
       }
+      output.versionCode.set(debugVersionCodeOverride)
     }
   }
 }
