@@ -26,6 +26,7 @@ public interface BookRepository {
    * Targeted progress write for the playback position loop. Implementations backed by a database
    * should override this so a one-second save does not rewrite the whole book row.
    */
+  @IgnorableReturnValue
   public suspend fun updateProgress(
     id: BookId,
     currentChapter: ChapterId,
