@@ -54,8 +54,14 @@ internal class VoiceDataStoreFactory(
     serializer: KSerializer<T>,
     defaultValue: T,
     fileName: String,
+    replaceCorruptedWithDefault: Boolean = false,
   ): DataStore<T> {
     return DataStoreFactory.create(
+      corruptionHandler = if (replaceCorruptedWithDefault) {
+        ReplaceFileCorruptionHandler { defaultValue }
+      } else {
+        null
+      },
       serializer = KotlinxDataStoreSerializer(
         defaultValue = defaultValue,
         json = json,
@@ -64,6 +70,29 @@ internal class VoiceDataStoreFactory(
     ) {
       File(context.applicationContext.noBackupFilesDir, "datastore/$fileName")
     }
+  }
+
+  /** Credentials map encrypted with AES-GCM; migrates and removes the old plaintext JSON file. */
+  fun encryptedRemoteCredentials(
+    cipher: CredentialCipher,
+    encryptedFileName: String = ENCRYPTED_REMOTE_CREDENTIALS_FILE,
+    legacyFileName: String = LEGACY_REMOTE_CREDENTIALS_FILE,
+  ): DataStore<Map<String, String>> {
+    val encrypted = createNoBackup(
+      serializer = String.serializer(),
+      defaultValue = "",
+      fileName = encryptedFileName,
+      replaceCorruptedWithDefault = true,
+    )
+    return EncryptedMapDataStore(
+      delegate = encrypted,
+      cipher = cipher,
+      legacyFile = File(
+        context.applicationContext.noBackupFilesDir,
+        "datastore/$legacyFileName",
+      ),
+      legacyJson = json,
+    )
   }
 
   fun int(
@@ -92,3 +121,6 @@ internal class VoiceDataStoreFactory(
     )
   }
 }
+
+private const val ENCRYPTED_REMOTE_CREDENTIALS_FILE = "remoteCredentials.enc"
+private const val LEGACY_REMOTE_CREDENTIALS_FILE = "remoteCredentials"

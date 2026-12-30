@@ -1,131 +1,84 @@
-# Privacy Policy — VoicePlus
+# Privacy Policy — Aedo
 
-**Effective date:** 2026-10-04
+**Effective date:** 2026-12-29
 
-VoicePlus is an open-source Android audiobook player maintained by Mistermo. This policy describes what data the app handles, when data can leave your device, and what permissions the app uses and why.
+Aedo is an open-source Android audiobook player (a GPL-3 fork of VoicePlus, itself a fork of Voice). It has no account, no store, no DRM and no telemetry. This policy describes what data the app handles, when data leaves your device, and what permissions it uses and why.
 
 ---
 
 ## What data we collect
 
-VoicePlus is designed as a local-first app that plays audiobooks offline. It does not have an account system or app-operated cloud sync, and it does not send usage data to VoicePlus servers.
+Aedo is local-first: it plays audiobooks offline and does not send usage data to Aedo servers (none exist).
 
-The app stores these records on your device:
+On your device the app stores:
 
 - Your audiobook library (titles, authors, chapter positions, cover art)
-- Listening history (when you started and stopped listening, and for how long — stored locally for the in-app Statistics screen)
-- Character lists you create for individual books
-- Bookmarks
-- App preferences: playback speed, skip distance, sleep timer settings, media button mappings, library layout
+- Listening history and statistics (when you started/stopped listening and for how long)
+- Character lists, bookmarks and clips you create
+- App preferences: playback speed, skip distance, sleep timer settings, media button mappings, library layout, profiles
+- Remote server definitions (address, username, paths) and, encrypted separately, the WebDAV password
+- Optional diagnostic log (see below)
 
-By default, this data is stored on your device in the local database (`autoBookDB`) and Android DataStore. If Android system backup is enabled, an encrypted subset may also be stored by your configured system backup provider as described below.
+By default this data lives in the local Room database (`autoBookDB`), Android DataStore and app-private files.
 
-## Android system backup
+## WebDAV, direct URLs and sync sidecars
 
-VoicePlus allows Android system-managed backup to restore app data after reinstall. Eligible data is the Room database and ordinary DataStore settings, including playback progress, bookmarks, listening history and statistics, character lists, chapter-name corrections, hidden-book state, and normal settings.
+You may add your own WebDAV server (for example a home server or a Tailscale-only server). Aedo connects directly to the address you enter; no Aedo server sits in between.
 
-Cloud backup excludes audiobook files, cover images, selected audiobook-folder URIs/SAF permissions, internal snapshot-ring files, backup-folder state, and open listening-session checkpoints. Device-to-device transfer may include cached cover images, but never audiobook files or folder permissions.
+- **Library and downloads:** Aedo lists the books on your server and downloads audio and cover files you request. Playback of remote files may stream/range-request from that server.
+- **Credentials:** the WebDAV password is encrypted at rest with AES-GCM using a key from Android Keystore, in `noBackupFilesDir` (excluded from backups and logs). The username and server address are stored with the server definition in the database. The password is sent to your server using HTTP Basic authentication. An old plaintext credential file is migrated and deleted on first run. If the Keystore key is lost (for example after a reinstall) the stored password is treated as absent and must be entered again.
+- **Sync sidecars:** to sync between phones, Aedo writes small JSON files with position, playback speed, edited book titles, bookmarks/clips (including notes), listening sessions, profile name and device label. They go into the `.voice/` folder inside a folder you granted, or, for WebDAV, to `<baseUrl>/<syncPath>/<profile>/sync-<device>.json`. Anyone with access to that folder or server can read them; they are not additionally encrypted by Aedo.
+- **HTTP policy:** HTTPS is allowed to any host. Plain HTTP is allowed only to private LAN/CGNAT/tailnet addresses, localhost and LAN-only hostnames; public addresses require HTTPS. URLs with an embedded username/password are rejected (use the credential fields).
+- **Cleartext caveat:** if you use plain HTTP on your LAN or tailnet, the password, book metadata and audio travel unencrypted on that network. Android's network configuration still permits cleartext because your server address is user-supplied; the app's validation restricts it to private/local hosts. Prefer HTTPS when your server supports it or when the network is not trusted.
 
-Cloud backup is permitted only when Android reports client-side encryption capability. Android 12+ device-to-device transfer is also permitted.
-
-Android controls scheduling, retention, and provider, so backup is not immediate or guaranteed. After reinstall, you must grant audiobook-folder access again. VoicePlus external folder backup remains the portable/manual recovery option.
-
-External folder backups include edited book titles and cover images, alongside library data and settings. These ZIP archives are not encrypted by VoicePlus; store them in a trusted location. Older JSON-only backups remain readable but do not contain cover images. Editing a book in VoicePlus does not modify the original audiobook files.
+**Direct URLs:** you can paste an `http(s)` link to a single audiobook file or zip. Aedo downloads it directly from that host (no credentials attached) and stores it in app-specific external storage under `Android/data/mx.whitedot.aedo/…/files/library`. The host sees your IP address and request. Resource limits cap download size, zip entry count/uncompressed size/compression ratio and metadata response sizes.
 
 ---
 
 ## Other data that leaves your device
 
-Apart from the encrypted Android system backup described above, the only data VoicePlus itself sends is an explicitly initiated DuckDuckGo book title/author cover query.
+- **Cover search (optional):** when you open "Search for cover online" and search, the book title and author are sent to DuckDuckGo's image search (`https://duckduckgo.com/`). Opening a result downloads the image from its host. No device identifiers or tokens are attached; those services see your IP address. Cover files are cached locally.
+- **External folder backups:** if you configure a backup folder, Aedo writes a ZIP there (library data, settings, edited titles and cover images). These archives are not encrypted by Aedo; store them in a trusted location. Older JSON-only backups remain readable.
+- **Android system backup:** see below.
 
-**Details:**
+Aedo has no analytics, remote crash-reporting, advertising or remote-config SDKs, and no advertising ID (`AD_ID` is explicitly removed).
 
-- This only happens when you open the "Search for cover online" screen and initiate a search. It never runs in the background.
-- The search query is the book's title and author as you have them stored in the app — for example, `"Harry Potter by J.K. Rowling audiobook cover"`.
-- The query is sent to DuckDuckGo's image search API (`https://duckduckgo.com/`).
-- When you tap a result, the selected image is downloaded directly from the image host serving that result.
-- DuckDuckGo receives the query and your IP address and handles them under its privacy policy at https://duckduckgo.com/privacy. Opening an image result also makes a request to the site hosting that image.
+## Android system backup
 
-VoicePlus does not attach device identifiers, account tokens, or persistent identifiers to these requests. DuckDuckGo and the selected image host can see your IP address through the HTTPS connection.
+If Android system backup is enabled, Android may back up the Room database and ordinary DataStore preferences (encrypted by the system when client-side encryption is available), including progress, bookmarks, listening history, character lists, chapter-name corrections, hidden books and settings. Backups exclude audiobook files, SAF folder permissions, WebDAV credentials (stored in `noBackupFilesDir`), internal snapshot files, backup-folder state and open listening-session checkpoints. Device-to-device transfer may include cached cover images (`bookCovers/`) but never audio or folder permissions. Because credentials are not backed up, a reinstall restores the server definition but not its password.
 
-**VoicePlus sends no other data itself.** It still has no telemetry, no crash reporting, no analytics, and no advertising network.
+## Diagnostic log and sharing
 
----
-
-## What stays on your device (examples)
-
-- Your entire audiobook library and file paths
-- Listening session log (for the Statistics screen)
-- Character lists
-- Bookmarks
-- All playback preferences and settings
-- Cover art images you select or set manually
-
-Except for the Android system backup described above or a backup you manually export, this data remains on your device.
-
----
+Aedo keeps a size-capped diagnostic log in app-private storage (`files/diagnostic.log`) with Info/Warn/Error events and uncaught exceptions, so a user can attach it to a bug report from Settings → Diagnostic log. It is never sent automatically. Before anything is written to disk the app redacts it: URLs keep only scheme and host (no userinfo, path, query or fragment), SAF/file paths become placeholders, book titles/authors and voice search queries are removed, and credential-like values (`password=`, `token=`, `user=`, authorization headers) are masked. The same redaction is applied again when the log is displayed, copied or shared. The log is not included in system backups by the explicit backup rules.
 
 ## Permissions and why
 
 | Permission | Why the app needs it |
 |------------|---------------------|
-| `INTERNET` | Required to fetch cover art images from DuckDuckGo when you use the online cover search feature. |
-| `ACCESS_NETWORK_STATE` | Lets the app check whether a network connection is available before attempting a cover art search, so it can show you a useful error instead of silently failing. |
-| `FOREGROUND_SERVICE` | Required by Android to keep the playback service running when the app is in the background. |
-| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Declares the type of the foreground service to Android (audio playback), which is required by Android 14+. |
-| `WAKE_LOCK` | Prevents the CPU from sleeping while audio is actively playing, which would cause playback to stop. |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Allows you to exempt VoicePlus from Android's battery optimization so playback is not interrupted during long listening sessions. You are prompted to grant this; it is not assumed. |
-| `RECORD_AUDIO` | Optional, off by default. Only used by the "knock to extend" sleep-timer option: after the timer runs out, the app listens for two or three knocks for a few minutes so you can keep listening without opening your eyes. Nothing is recorded, stored, transcribed or sent; only the loudness of short audio windows is measured on the device. |
-| `FOREGROUND_SERVICE_MICROPHONE` | Required by Android 14+ so the microphone may be opened in the background during that short listening window. A notification is visible the whole time. |
+| `INTERNET` | WebDAV library/download/sync, direct URL imports, optional cover search and cover downloads. |
+| `ACCESS_NETWORK_STATE` | Check connectivity and honor "download only on Wi-Fi". |
+| `FOREGROUND_SERVICE` | Keep playback/download services running in the background. |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Declare the media playback foreground service (Android 14+). |
+| `FOREGROUND_SERVICE_DATA_SYNC` | Declare the foreground service used by WorkManager to download books / import direct URLs. |
+| `POST_NOTIFICATIONS` | Show playback and download notifications. |
+| `WAKE_LOCK` | Prevent the CPU from sleeping while audio plays. |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Let you exempt Aedo from battery optimization so long playback is not interrupted; prompted, not assumed. |
+| `RECORD_AUDIO` | Optional, off by default: "knock to extend" sleep timer listens for two/three knocks for a few minutes after the timer fires. Only loudness windows are measured on-device; nothing is recorded, stored, transcribed or sent. |
+| `FOREGROUND_SERVICE_MICROPHONE` | Required on Android 14+ for that short background listening window; a notification is visible. |
 
-**Storage access** is handled through Android's Storage Access Framework (SAF). When you add an audiobook folder, Android's system file picker grants the app permission to read that specific folder. The app does not request broad storage permissions (`READ_EXTERNAL_STORAGE`) and cannot access files outside the folders you explicitly share with it.
+**Storage:** handled through Android's Storage Access Framework (SAF). Aedo requests no broad storage permissions (`READ_EXTERNAL_STORAGE`) and only accesses folders/files you explicitly grant. App-specific external storage is used for downloads under `Android/data/mx.whitedot.aedo/`. FileProvider sharing is limited to the app-private `bookCovers/` directory.
 
-**Advertising ID (`AD_ID`):** This permission is explicitly removed in the app's manifest. The app has no advertising network and will never request this permission.
-
-**Location:** The app does not use, request, or have any need for your location. No location permission of any kind is declared.
-
----
-
-## Third-party services
-
-For optional cover art search, VoicePlus communicates with **DuckDuckGo** and, when you choose a result, the site hosting that image. Android system backup may transfer the eligible app data described above to your configured backup provider.
-
-There are no analytics SDKs, no crash-reporting services, no advertising networks, and no Google/Firebase services included in this app.
-
----
-
-## No analytics, no tracking, no ads
-
-VoicePlus contains no analytics code, no tracking SDKs, and no advertising networks. It does not transmit usage statistics, error reports, or any behavioral data to any server. The listening log and statistics features are stored locally and are not sent by VoicePlus; when Android system backup is enabled, eligible database records may be included as described above.
-
----
-
-## Children's privacy
-
-VoicePlus does not knowingly collect personal information from anyone, including children under the age of 13. The app has no account system, no registration, and no user-facing data collection. If you are a parent or guardian and have concerns, you can contact us using the details below.
-
----
+**Location:** not used, requested or declared.
 
 ## Retention and deletion
 
-VoicePlus keeps its local library records, listening history, notes, bookmarks, and settings until you delete them in the app or remove the app's data. Uninstalling the app removes local data, subject to any Android system backup or external backup you have enabled. You control external backup copies in the folder you selected. Android and its configured backup provider control the retention and deletion of system backup copies; VoicePlus does not operate that service.
+Aedo keeps local library records, listening history, bookmarks, clips and settings until you delete them in the app or clear/remove the app. Uninstalling removes local data subject to any Android system backup or external backup you enabled. You control external backup copies and your WebDAV server's data; Aedo operates neither. The diagnostic log can be cleared from Settings.
+
+## Changes and contact
+
+Changes are committed to the public repository alongside the code. Current policy and issues:
+https://github.com/WhiteDotz/aedo
 
 ---
 
-## Changes to this policy
-
-If this policy changes in a future version of VoicePlus, the updated policy will be committed to the public repository alongside the source code that motivated the change. The effective date at the top of this document will be updated.
-
-You can always view the current policy at:
-https://github.com/mistermo-vibecode/VoicePlus/blob/main/PRIVACY.md
-
----
-
-## Contact
-
-If you have questions about this privacy policy, please open an issue on the public repository:
-https://github.com/mistermo-vibecode/VoicePlus/issues
-
----
-
-*VoicePlus is a fork of the [Voice Audiobook Player](https://github.com/PaulWoitaschek/Voice) by Paul Woitaschek, licensed under the GNU General Public License v3.0.*
+*Aedo is a GPL-3 fork of VoicePlus by Mistermo, itself a fork of the [Voice Audiobook Player](https://github.com/PaulWoitaschek/Voice) by Paul Woitaschek.*

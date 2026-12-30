@@ -50,6 +50,7 @@ import dev.zacsweers.metro.Provides
 import kotlinx.coroutines.launch
 import voice.core.common.rootGraphAs
 import voice.core.logging.diagnostic.DiagnosticLog
+import voice.core.logging.diagnostic.DiagnosticRedaction
 import voice.navigation.Destination
 import voice.navigation.NavEntryProvider
 import voice.navigation.Navigator
@@ -100,7 +101,7 @@ internal fun DiagnosticsLogScreen(
   val clearedMessage = stringResource(StringsR.string.diagnostics_cleared)
   val shareTitle = stringResource(StringsR.string.diagnostics_log_title)
 
-  fun currentContent(): String = entries.joinToString("\n")
+  fun currentContent(): String = shareableDiagnosticContent(entries)
 
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   Scaffold(
@@ -262,6 +263,9 @@ internal fun filterEntriesByLevel(
   entries: List<String>,
   filter: LevelFilter,
 ): List<String> = if (filter == LevelFilter.ALL) entries else entries.filter { filter.matches(severityOf(it)) }
+
+/** Everything Copy and Share send goes through the same redaction layer, even if a log came from an older build. */
+internal fun shareableDiagnosticContent(entries: List<String>): String = DiagnosticRedaction.redact(entries.joinToString("\n"))
 
 /** The severity of one entry, read from its header line; continuation lines belong to the entry above. */
 internal fun severityOf(entry: String): String? = entry

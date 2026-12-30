@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:tools="http://schemas.android.com/tools"
-  xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
   <application>
 
@@ -12,17 +11,11 @@
       </intent-filter>
     </receiver>
 
-    <!-- exported to be used with tasker -->
+    <!-- Only the widget's own PendingIntents may trigger playback controls;
+         not exported and no implicit action, so no third-party automation (Tasker) support. -->
     <receiver
       android:name=".receiver.WidgetButtonReceiver"
-      android:exported="true"
-      tools:ignore="ExportedReceiver">
-
-      <intent-filter>
-        <action android:name="voice.WidgetAction" />
-      </intent-filter>
-
-    </receiver>
+      android:exported="false" />
 
   </application>
 

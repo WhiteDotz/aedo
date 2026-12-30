@@ -108,6 +108,30 @@ class WebDavClientTest {
   }
 
   @Test
+  fun `an oversized sync text response is rejected`() = runTest {
+    server.enqueue(
+      MockResponse.Builder()
+        .code(200)
+        .body("x".repeat((WebDavClient.MAX_TEXT_BYTES + 1).toInt()))
+        .build(),
+    )
+
+    shouldThrow<IOException> { client.getText(server.url("/sync/sync-x.json"), credentials) }
+  }
+
+  @Test
+  fun `an oversized PROPFIND response is rejected`() = runTest {
+    server.enqueue(
+      MockResponse.Builder()
+        .code(207)
+        .body("x".repeat((WebDavClient.MAX_LIST_BYTES + 1).toInt()))
+        .build(),
+    )
+
+    shouldThrow<IOException> { client.list(server.url("/audiolibros/"), credentials) }
+  }
+
+  @Test
   fun `probe reports a server that answers html instead of xml as unreachable`() = runTest {
     server.enqueue(MockResponse.Builder().code(200).body(CAPTIVE_PORTAL).build())
 

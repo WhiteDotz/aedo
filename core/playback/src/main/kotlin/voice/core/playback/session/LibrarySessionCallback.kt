@@ -73,6 +73,10 @@ class LibrarySessionCallback(
   private var mediaButtonClickCount = 0
   private var mediaButtonClickJob: Job? = null
 
+  private val controllerTrust: ControllerTrust by lazy {
+    ControllerTrust.create(context)
+  }
+
   override fun onAddMediaItems(
     mediaSession: MediaSession,
     controller: ControllerInfo,
@@ -190,6 +194,10 @@ class LibrarySessionCallback(
     session: MediaSession,
     controller: ControllerInfo,
   ): ConnectionResult {
+    if (!session.isTrustedController(controller, controllerTrust)) {
+      Logger.w("Rejected media session connection from ${controller.packageName}")
+      return ConnectionResult.reject()
+    }
     Logger.d("onConnect to ${controller.packageName}")
 
     if (player.playbackState == Player.STATE_IDLE &&
@@ -227,6 +235,10 @@ class LibrarySessionCallback(
     customCommand: SessionCommand,
     args: Bundle,
   ): ListenableFuture<SessionResult> {
+    if (!session.isTrustedController(controller, controllerTrust)) {
+      Logger.w("Rejected custom command from ${controller.packageName}")
+      return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+    }
     val command = CustomCommand.parse(customCommand, args)
       ?: return super.onCustomCommand(session, controller, customCommand, args)
     when (command) {

@@ -12,6 +12,28 @@ import org.xmlpull.v1.XmlPullParser
 class BackupRulesTest {
 
   @Test
+  fun coverProviderSharesOnlyTheBookCoversDirectory() {
+    ApplicationProvider.getApplicationContext<Context>()
+      .resources
+      .getXml(R.xml.cover_paths)
+      .use { parser ->
+        val paths = mutableListOf<Pair<String?, String?>>()
+        var eventType = parser.next()
+        while (eventType != XmlPullParser.END_DOCUMENT) {
+          if (eventType == XmlPullParser.START_TAG) {
+            if (parser.name == "files-path") {
+              paths += parser.getAttributeValue(null, "name") to parser.getAttributeValue(null, "path")
+            } else if (parser.name != "paths") {
+              throw AssertionError("Unexpected path element ${parser.name}")
+            }
+          }
+          eventType = parser.next()
+        }
+        assertEquals(listOf("covers" to "bookCovers/"), paths)
+      }
+  }
+
+  @Test
   fun bookCoversAreExcludedFromCloudAndIncludedInDeviceTransfer() {
     ApplicationProvider.getApplicationContext<Context>()
       .resources

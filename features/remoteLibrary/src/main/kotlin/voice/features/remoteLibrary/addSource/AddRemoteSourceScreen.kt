@@ -63,6 +63,12 @@ internal fun AddRemoteSourceScreen(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val urlErrorText = when (state.urlError) {
+    null -> null
+    RemoteUrlError.Invalid -> StringsR.string.remote_probe_invalid_url
+    RemoteUrlError.CredentialsInUrl -> StringsR.string.remote_url_error_userinfo
+    RemoteUrlError.InsecureHttp -> StringsR.string.remote_url_error_http_private_only
+  }
   Scaffold(
     modifier = modifier,
     topBar = {
@@ -89,9 +95,9 @@ internal fun AddRemoteSourceScreen(
         onValueChange = onUrlChange,
         label = { Text(stringResource(StringsR.string.remote_url_label)) },
         placeholder = { Text(stringResource(StringsR.string.remote_url_hint)) },
-        isError = state.invalidUrl,
-        supportingText = if (state.invalidUrl) {
-          { Text(stringResource(StringsR.string.remote_probe_invalid_url)) }
+        isError = urlErrorText != null,
+        supportingText = if (urlErrorText != null) {
+          { Text(stringResource(urlErrorText)) }
         } else {
           null
         },

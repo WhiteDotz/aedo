@@ -347,7 +347,9 @@ public class BackupRepositoryImpl internal constructor(
         if (archive) {
           PortableBackupArchive.read(json, input, if (extractCovers) File(context.filesDir, "bookCovers") else null)
         } else {
-          ExternalBackupBundleCodec.decode(json, input.reader().readText())
+          val text = input.readUtf8LimitedOrNull(MAX_LEGACY_BUNDLE_BYTES)
+            ?: return@use ExternalBackupBundleDecodeResult.Corrupt
+          ExternalBackupBundleCodec.decode(json, text)
         }
       }
     }.getOrNull() ?: return ExternalReadResult.Missing

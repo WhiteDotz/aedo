@@ -55,6 +55,65 @@ class DiagnosticLogTest {
   }
 
   @Test
+  fun `secrets never reach the log file or shared content`() {
+    val log = createLog()
+    log.log(
+      "ERROR",
+      "GET https://user:secret@books.example.com:8443/private/Dune.m4b?token=abc123&sig=xyz#frag failed",
+    )
+    log.log("ERROR", "Can't read content://com.android.externalstorage.documents/tree/primary%3ALibros/document/book1")
+    log.log("ERROR", "Missing file /storage/emulated/0/Libros/Frank Herbert/Dune.m4b")
+    log.log("INFO", "Libro en reproducción: Dune — Frank Herbert")
+    log.log("INFO", "handle VoiceSearch(query=frank herbert dune, mediaFocus=artist, album=Dune, artist=Frank Herbert)")
+    log.log("AVISO", "password=hunter2 token=zzz user=casa")
+
+    val onDisk = logFile.readText()
+    val shared = log.content()
+    val secrets = listOf(
+      "user:secret",
+      "/private/Dune.m4b",
+      "token=abc123",
+      "sig=xyz",
+      "content://",
+      "Libros",
+      "Frank Herbert",
+      "Herbert",
+      "Dune.m4b",
+      "Dune —",
+      "query=frank",
+      "hunter2",
+      "token=zzz",
+      "user=casa",
+    )
+    for (secret in secrets) {
+      assertTrue("on disk leaked $secret: $onDisk", !onDisk.contains(secret))
+      assertTrue("shared content leaked $secret: $shared", !shared.contains(secret))
+    }
+    assertTrue(onDisk.contains("https://books.example.com"))
+    assertTrue(onDisk.contains("<saf>"))
+    assertTrue(onDisk.contains("<ruta>"))
+    assertTrue(onDisk.contains("Libro en reproducción: <libro>"))
+    assertTrue(onDisk.contains("VoiceSearch(<búsqueda>)"))
+    assertTrue(onDisk.contains("password=<redactado>"))
+  }
+
+  @Test
+  fun `legacy raw entries are redacted when read`() {
+    val log = createLog()
+    logFile.writeText(
+      "2026-11-09 20:15:32.123 | v1.2.3 | ERROR | " +
+        "GET https://books.example.com/secret?token=abc123\n",
+    )
+
+    val entry = log.entries().single()
+
+    assertTrue(entry.contains("https://books.example.com"))
+    assertTrue(!entry.contains("secret"))
+    assertTrue(!entry.contains("token=abc123"))
+    assertTrue(!log.content().contains("token=abc123"))
+  }
+
+  @Test
   fun `clear removes everything`() {
     val log = createLog()
     log.event("Aplicación iniciada")

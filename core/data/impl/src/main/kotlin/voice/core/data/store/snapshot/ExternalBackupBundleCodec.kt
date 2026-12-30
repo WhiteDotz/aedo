@@ -6,10 +6,29 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.util.zip.CRC32
 
 private const val FORMAT_VERSION = 1
+
+internal const val MAX_LEGACY_BUNDLE_BYTES: Long = 64L * 1024 * 1024
+
+/** Reads legacy JSON-only backups with a hard byte cap; returns null when the input is larger. */
+internal fun InputStream.readUtf8LimitedOrNull(maxBytes: Long): String? {
+  val output = ByteArrayOutputStream()
+  val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+  var total = 0L
+  while (true) {
+    val read = read(buffer)
+    if (read < 0) break
+    total += read
+    if (total > maxBytes) return null
+    output.write(buffer, 0, read)
+  }
+  return output.toByteArray().decodeToString()
+}
 
 @Serializable
 private data class ExternalBackupBundle(

@@ -51,7 +51,7 @@ internal constructor(
         }
         true
       } catch (e: IOException) {
-        Logger.w(e, "Error at saving image with destination=$newCover")
+        Logger.w(e, "Error saving cover image")
         newCover.delete()
         false
       } finally {

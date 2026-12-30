@@ -60,10 +60,10 @@ class DiagnosticLog(
     }
   }
 
-  /** The raw entries, oldest first, one per line group (indented lines belong to the entry above). */
+  /** The redacted entries, oldest first, one per line group (indented lines belong to the entry above). */
   fun entries(): List<String> {
     flush()
-    return fileLock.withLock {
+    val entries = fileLock.withLock {
       if (!file.exists()) return@withLock emptyList()
       val entries = mutableListOf<String>()
       file.useLines { lines ->
@@ -78,9 +78,11 @@ class DiagnosticLog(
       }
       entries
     }
+    // Old versions wrote raw entries; redact on read too so copy/share never exposes them.
+    return entries.map(DiagnosticRedaction::redact)
   }
 
-  /** Everything on one string, for copying or sharing. */
+  /** Everything on one string, redacted, for copying or sharing. */
   fun content(): String = entries().joinToString("\n")
 
   /** Drops both what is already on disk and entries still waiting for the writer. */
@@ -96,8 +98,9 @@ class DiagnosticLog(
     message: String,
   ): String {
     val timestamp = TIMESTAMP_FORMAT.format(LocalDateTime.now(clock))
+    val redactedMessage = DiagnosticRedaction.redact(message)
     // Continuation lines (stack traces) are indented so they stay part of the same entry.
-    val indentedMessage = message.lineSequence()
+    val indentedMessage = redactedMessage.lineSequence()
       .mapIndexed { index, line ->
         if (index == 0 || line.isBlank()) line else "  $line"
       }

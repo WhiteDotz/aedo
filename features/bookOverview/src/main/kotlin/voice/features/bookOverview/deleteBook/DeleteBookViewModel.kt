@@ -63,7 +63,7 @@ class DeleteBookViewModel(
         .let { segments ->
           val result = segments.lastOrNull()?.removePrefix("primary:")
           if (result.isNullOrEmpty()) {
-            Logger.w("Could not determine path for $segments")
+            Logger.w("Could not determine path for a book folder")
             segments.joinToString(separator = "/")
           } else {
             result
@@ -112,10 +112,10 @@ class DeleteBookViewModel(
    */
   private fun deleteFiles(id: BookId) {
     val deleted = runCatching { DocumentFile.fromSingleUri(application, id.toUri())?.delete() }
-      .onFailure { Logger.w(it, "Could not delete files for $id") }
+      .onFailure { Logger.w(it, "Could not delete a book's files") }
       .getOrNull() == true
     if (!deleted) {
-      Logger.w("Deleting the files for $id failed; the book was removed from the library only")
+      Logger.w("Deleting a book's files failed; the book was removed from the library only")
       Toast.makeText(application, StringsR.string.remove_book_delete_failed, Toast.LENGTH_LONG).show()
     }
   }

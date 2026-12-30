@@ -6,7 +6,10 @@ import kotlinx.coroutines.flow.first
 import voice.core.data.store.RemoteCredentialStore
 import voice.core.remote.webdav.WebDavCredentials
 
-/** The household credential of each source, kept out of the database and out of backups. */
+/**
+ * The household credential of each source, kept out of the database and backups. The backing store
+ * encrypts the map with AES-GCM using a key from Android Keystore and migrates old plaintext data.
+ */
 @Inject
 public class RemoteCredentials(
   @RemoteCredentialStore

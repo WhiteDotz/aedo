@@ -22,6 +22,7 @@ public class DirectUrlImporter(
 ) {
 
   /** The book folder, once the files are in place and a scan was requested. */
+  @IgnorableReturnValue
   public suspend fun import(
     url: HttpUrl,
     onProgress: (bytes: Long) -> Unit = {},
@@ -32,10 +33,16 @@ public class DirectUrlImporter(
     }
     val folder = File(downloadsRoot.urlsDir(), name.substringBeforeLast('.'))
     val target = File(folder, name)
-    downloader.download(url, credentials = null, target = target, expectedSize = size, onProgress = onProgress)
-    if (name.endsWith(".zip", ignoreCase = true)) {
-      val unpacked = ZipExtractor.extractAudio(target, folder)
-      if (!target.delete()) Logger.w("Could not delete ${target.name} after unpacking ${unpacked.size} files")
+    try {
+      downloader.download(url, credentials = null, target = target, expectedSize = size, onProgress = onProgress)
+      if (name.endsWith(".zip", ignoreCase = true)) {
+        val unpacked = ZipExtractor.extractAudio(target, folder)
+        if (!target.delete()) Logger.w("Could not delete the downloaded archive after unpacking ${unpacked.size} files")
+      }
+    } catch (e: Throwable) {
+      target.delete()
+      File("${target.path}.part").delete()
+      throw e
     }
     scanTrigger.scan(restartIfScanning = true)
     return folder

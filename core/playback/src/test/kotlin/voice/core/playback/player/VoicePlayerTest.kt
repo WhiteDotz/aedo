@@ -107,6 +107,38 @@ class VoicePlayerTest {
     currentBook.content.gain shouldBe 3F
   }
 
+  @Test
+  fun `gain values are clamped to the supported range`() = scope.runTest {
+    setMediaItems(listOf(chapter(ChapterMark(startMs = 0, endMs = 10_000, name = null))))
+
+    player.setGain(Decibel(99F), remember = true)
+
+    volumeGain.gain shouldBe VolumeGain.MAX_GAIN
+    runCurrent()
+    globalVolumeGainStore.data.first() shouldBe VolumeGain.MAX_GAIN.value
+
+    player.setGain(Decibel(-5F))
+
+    volumeGain.gain shouldBe Decibel(0F)
+    runCurrent()
+    globalVolumeGainStore.data.first() shouldBe null
+
+    player.setGain(Decibel(Float.NaN), remember = true)
+
+    volumeGain.gain shouldBe Decibel(0F)
+    runCurrent()
+    globalVolumeGainStore.data.first() shouldBe 0F
+  }
+
+  @Test
+  fun `volume gain property clamps direct assignments`() {
+    volumeGain.gain = Decibel(50F)
+    volumeGain.gain shouldBe VolumeGain.MAX_GAIN
+
+    volumeGain.gain = Decibel(-50F)
+    volumeGain.gain shouldBe Decibel(0F)
+  }
+
   private val seekTimeStore = MemoryDataStore(2)
   private val globalVolumeGainStore = MemoryDataStore<Float?>(null)
   private val volumeGain = VolumeGain(mockk(relaxed = true))

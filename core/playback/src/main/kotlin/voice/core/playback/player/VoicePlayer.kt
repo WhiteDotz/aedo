@@ -476,16 +476,17 @@ class VoicePlayer(
     gain: Decibel,
     remember: Boolean = false,
   ) {
-    volumeGain.gain = gain
+    val clampedGain = VolumeGain.clampGain(gain)
+    volumeGain.gain = clampedGain
     val bookId = currentBook?.id ?: return
-    latestGainChange = Triple(bookId, gain, remember)
+    latestGainChange = Triple(bookId, clampedGain, remember)
     pendingGainChanges++
     try {
       // Finish an accepted save even when swipe-away cancels the playback scope.
       withContext(NonCancellable) {
         globalVolumeGainStore.updateData {
-          if (!remember) repo.updateBook(bookId) { it.copy(gain = gain.value) }
-          if (remember) gain.value else null
+          if (!remember) repo.updateBook(bookId) { it.copy(gain = clampedGain.value) }
+          if (remember) clampedGain.value else null
         }
       }
     } finally {

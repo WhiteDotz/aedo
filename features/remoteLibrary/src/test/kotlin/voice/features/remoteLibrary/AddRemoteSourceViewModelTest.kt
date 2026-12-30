@@ -26,6 +26,7 @@ import voice.core.remote.webdav.ProbeResult
 import voice.core.remote.webdav.WebDavClient
 import voice.core.remote.webdav.WebDavCredentials
 import voice.features.remoteLibrary.addSource.AddRemoteSourceViewModel
+import voice.features.remoteLibrary.addSource.RemoteUrlError
 import voice.navigation.Destination
 import voice.navigation.Navigator
 import voice.navigation.Origin
@@ -49,6 +50,43 @@ class AddRemoteSourceViewModelTest {
     origin = origin,
     dispatcherProvider = DispatcherProvider(main = dispatcher, io = dispatcher, mainImmediate = dispatcher),
   )
+
+  @Test
+  fun `public plain http is rejected before probing`() = scope.runTest {
+    val viewModel = viewModel()
+    viewModel.onUrlChange("http://books.example.com/dav")
+
+    viewModel.probe()
+    advanceUntilIdle()
+
+    viewModel.state.value.urlError shouldBe RemoteUrlError.InsecureHttp
+    viewModel.state.value.probe shouldBe null
+    coVerify(exactly = 0) { client.probe(any(), any()) }
+  }
+
+  @Test
+  fun `credentials embedded in the address are rejected`() = scope.runTest {
+    val viewModel = viewModel()
+    viewModel.onUrlChange("https://casa:pw@books.example.com/dav")
+
+    viewModel.probe()
+    advanceUntilIdle()
+
+    viewModel.state.value.urlError shouldBe RemoteUrlError.CredentialsInUrl
+    coVerify(exactly = 0) { client.probe(any(), any()) }
+  }
+
+  @Test
+  fun `scheme-less public host is probed over https`() = scope.runTest {
+    coEvery { client.probe(any(), any()) } returns ProbeResult.Ok(entries = 3)
+    val viewModel = viewModel()
+    viewModel.onUrlChange("books.example.com/dav")
+
+    viewModel.probe()
+    advanceUntilIdle()
+
+    coVerify { client.probe(match { it.toString() == "https://books.example.com/dav/audiolibros/" }, null) }
+  }
 
   @Test
   fun `save is disabled until the probe is ok`() = scope.runTest {

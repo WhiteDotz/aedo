@@ -107,7 +107,7 @@ internal class BookParser(
         .removePrefix("/storage/emulated/")
         .removePrefix("/storage/")
         .also {
-          Logger.w("Could not parse fileName from $this. Fallback to $it")
+          Logger.w("Could not parse a document name; falling back to its path")
         }
     } else {
       if (isFile) {

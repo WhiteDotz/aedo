@@ -103,6 +103,32 @@ class FileDownloaderTest {
   }
 
   @Test
+  fun `an oversized body is rejected and its part file is removed`() = runTest {
+    val target = target()
+    server.enqueue(MockResponse.Builder().code(200).body(body).build())
+
+    val error = shouldThrow<DownloadTooLargeException> {
+      downloader.download(server.url("/a.m4b"), null, target, expectedSize = null, maxBytes = 5)
+    }
+
+    error.limitBytes shouldBe 5
+    File(target.path + ".part").exists().shouldBeFalse()
+    target.exists().shouldBeFalse()
+  }
+
+  @Test
+  fun `an expected size over the cap is rejected before requesting the body`() = runTest {
+    val target = target()
+    File(target.path + ".part").writeText("old")
+
+    shouldThrow<DownloadTooLargeException> {
+      downloader.download(server.url("/a.m4b"), null, target, expectedSize = 100, maxBytes = 50)
+    }
+
+    File(target.path + ".part").exists().shouldBeFalse()
+  }
+
+  @Test
   fun `cancelling stops the transfer and leaves only the part file`() = runTest {
     val target = target()
     val part = File(target.path + ".part")
