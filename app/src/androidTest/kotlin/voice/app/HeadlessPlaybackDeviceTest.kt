@@ -156,10 +156,10 @@ class HeadlessPlaybackDeviceTest {
       awaitPlayState(PlayStateManager.PlayState.Playing)
     } finally {
       controller?.let { connected ->
-        runCatching { withContext(Dispatchers.Main) { connected.pause() } }
+        runCatching { withContext(Dispatchers.Main) { connected.pause() } }.let { }
         withContext(Dispatchers.Main) { connected.release() }
       }
-      runCatching { playerController.pauseWithRewind(Duration.ZERO) }
+      runCatching { playerController.pauseWithRewind(Duration.ZERO) }.let { }
       currentBookStore.updateData { oldBook }
       lockscreenSliderModeStore.updateData { oldSliderMode }
       lockscreenSecondaryTextModeStore.updateData { oldSecondaryTextMode }
