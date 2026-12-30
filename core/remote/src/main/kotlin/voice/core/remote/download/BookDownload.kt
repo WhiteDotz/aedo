@@ -48,7 +48,7 @@ internal class BookDownload(private val graph: BookDownloadWorker.Graph) {
     return try {
       downloadFiles(book, source.libraryUrl(), credentials, destination, hooks)
       graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Downloaded, BookId(destination.toUri()))
-      graph.mediaScanTrigger.scan(restartIfScanning = true)
+      graph.mediaScanTrigger.scanCoalesced()
       DownloadProgressBus.clear(sourceId, relativePath)
       ListenableWorker.Result.success()
     } catch (e: CancellationException) {

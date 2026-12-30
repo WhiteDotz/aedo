@@ -5,6 +5,7 @@ import voice.core.data.ChapterId
 import java.time.Instant
 
 public interface ChapterRepo {
+  @IgnorableReturnValue
   public suspend fun get(id: ChapterId): Chapter?
 
   public suspend fun put(chapter: Chapter)

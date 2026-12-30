@@ -24,6 +24,8 @@ import voice.core.data.repo.BookRepository
 import voice.core.data.repo.ListeningSessionRepo
 import voice.core.data.repo.RemoteSourceRepo
 import voice.core.data.repo.internals.dao.RecentBookSearchDao
+import voice.core.featureflag.FeatureFlag
+import voice.core.featureflag.FeatureFlagValue
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlayerController
@@ -77,7 +79,7 @@ class BookOverviewViewModelTest {
         every { hasBug } returns MutableStateFlow(false)
       },
       folderPickerInSettingsFeatureFlag = MemoryFeatureFlag(false),
-      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(true),
+      experimentalPlaybackPersistenceFeatureFlag = FlowOnlyFeatureFlag(true),
       organisationRepo = mockk { every { flow() } returns MutableStateFlow(voice.core.data.LibraryOrganisation()) },
       remoteBookRepo = mockk { every { flow() } returns MutableStateFlow(emptyList()) },
       remoteSourceRepo = mockk<RemoteSourceRepo> { every { flow() } returns MutableStateFlow(emptyList()) },
@@ -143,4 +145,19 @@ private class MemoryDataStore<T>(initial: T) : DataStore<T> {
   override suspend fun updateData(transform: suspend (t: T) -> T): T {
     return value.updateAndGet { transform(it) }
   }
+}
+
+/** Fails if composition asks for the flag synchronously; only the flow may be collected. */
+private class FlowOnlyFeatureFlag(private val initial: Boolean) : FeatureFlag<Boolean> {
+  override val key: String = "test"
+  override val description: String = "test"
+  override val type = Boolean::class
+  override val flow: Flow<FeatureFlagValue<Boolean>> =
+    MutableStateFlow(FeatureFlagValue(initial, isOverridden = false))
+
+  override fun get(): Boolean = error("FeatureFlag.get must not run during composition")
+
+  override fun overwrite(value: Boolean) = Unit
+
+  override fun clearOverwrite() = Unit
 }

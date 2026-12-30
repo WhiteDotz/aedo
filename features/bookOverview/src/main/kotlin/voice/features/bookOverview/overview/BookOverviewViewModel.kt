@@ -188,6 +188,9 @@ class BookOverviewViewModel(
     val remoteBooks = remember { remoteBookRepo.flow() }.collectAsState(initial = emptyList()).value
     val remoteSources = remember { remoteSourceRepo.flow() }.collectAsState(initial = emptyList()).value
     val progress = remember { downloadProgress.flow() }.collectAsState(initial = emptyMap()).value
+    val experimentalPlaybackPersistence = remember {
+      experimentalPlaybackPersistenceFeatureFlag.flow.map { it.value }
+    }.collectAsState(initial = null).value == true
     // The artwork cached for a book that is still on a server; the existence check is I/O, so never in composition.
     val remoteCovers by produceState(initialValue = emptyMap<Pair<String, String>, File>(), remoteBooks, coversRevision) {
       value = withContext(Dispatchers.IO) {
@@ -216,7 +219,6 @@ class BookOverviewViewModel(
     }
 
     val bookSearchViewState = bookSearchViewState(layoutMode, booksPerRow)
-    val experimentalPlaybackPersistence = experimentalPlaybackPersistenceFeatureFlag.get()
     val livePlaybackState: State<LivePlaybackState?> = if (experimentalPlaybackPersistence && currentBookId != null) {
       remember(currentBookId) {
         playerController.livePlaybackStateFlow(currentBookId)
@@ -402,15 +404,20 @@ private fun Book.itemViewState(
   if (id != currentBookId) {
     return rememberUpdatedState(toItemViewState(finishedAt))
   }
+  // Keep the State object itself stable across 1 Hz progress updates: only the derived value changes,
+  // so the library map identity (and the sections built from it) does not churn every second.
+  val latestBook by rememberUpdatedState(this)
+  val latestFinishedAt by rememberUpdatedState(finishedAt)
   val currentPlaybackState by rememberUpdatedState(livePlaybackState)
-  return remember(this, currentBookId, finishedAt) {
+  return remember(id, currentBookId) {
     derivedStateOf {
       val livePlayback = currentPlaybackState()
-      if (livePlayback != null) {
-        overlay(livePlayback)
+      val book = if (livePlayback != null) {
+        latestBook.overlay(livePlayback)
       } else {
-        this
-      }.toItemViewState(finishedAt)
+        latestBook
+      }
+      book.toItemViewState(latestFinishedAt)
     }
   }
 }

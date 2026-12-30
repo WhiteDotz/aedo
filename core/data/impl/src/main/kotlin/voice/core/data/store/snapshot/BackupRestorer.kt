@@ -43,16 +43,17 @@ internal class BackupRestorer(
 
   suspend fun restoreIfNeeded() {
     try {
-      val live = bookContentDao.all()
       // Only auto-restore when the database is genuinely empty (a real clear-data / reinstall). A library
       // with all books inactive — e.g. the user removed their folders — is intentionally NOT auto-restored;
       // resurrecting it would fight the removal. Explicit Restore covers recovery from a destructive bug.
-      if (live.isNotEmpty()) return
-      val candidate = RestoreSelector.select(live.size, ring.readAll())?.withTitleOverrideCompatibility() ?: return
+      // Check existence first: loading every row and reading the snapshot ring on a healthy startup is
+      // pure startup cost, and the ring is only needed when there is actually something to restore.
+      if (bookContentDao.hasAny()) return
+      val candidate = RestoreSelector.select(0, ring.readAll())?.withTitleOverrideCompatibility() ?: return
       // The snapshot's hidden set filters the restore; the stores are only written once the
       // apply has succeeded, so a failed restore leaves settings and the hidden set untouched.
       val excluded = excludedBooksStore.data.first() + candidate.hiddenBooks
-      val restored = apply(candidate, excluded, live)
+      val restored = apply(candidate, excluded, live = emptyList())
       excludedBooksStore.updateData { it + candidate.hiddenBooks }
       settingsSnapshotter.apply(candidate.settings)
       contentRepo.invalidateCache()
