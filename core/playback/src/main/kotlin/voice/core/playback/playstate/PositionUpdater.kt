@@ -150,7 +150,7 @@ class PositionUpdater(
     if (updated) {
       Logger.d("${snapshot.positionMs} is the new position!")
     } else {
-      Logger.w("${snapshot.mediaId} not in book")
+      Logger.w("Saved media position is not in the current book")
     }
   }
 

@@ -38,6 +38,10 @@ class PlaybackService : MediaLibraryService() {
 
   private var released = false
 
+  private val controllerTrust: ControllerTrust by lazy {
+    ControllerTrust.create(applicationContext)
+  }
+
   override fun onCreate() {
     super.onCreate()
     rootGraphAs<PlaybackGraph.Provider>()
@@ -87,13 +91,18 @@ class PlaybackService : MediaLibraryService() {
   }
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
-    return session.takeUnless { session ->
+    val current = session.takeUnless { session ->
       session.invokeIsReleased
-    }.also {
-      if (it == null) {
-        Logger.w("onGetSession returns null because the session is already released")
-      }
     }
+    if (current == null) {
+      Logger.w("onGetSession returns null because the session is already released")
+      return null
+    }
+    if (!current.isTrustedController(controllerInfo, controllerTrust)) {
+      Logger.w("Rejected media session controller from ${controllerInfo.packageName}")
+      return null
+    }
+    return current
   }
 }
 

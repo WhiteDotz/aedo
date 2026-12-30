@@ -147,6 +147,7 @@ class LibrarySessionCallbackTest {
 
   @Test
   fun `lockscreen timed skip commands seek back and forward`() {
+    val context: Context = ApplicationProvider.getApplicationContext()
     val player = mockk<VoicePlayer>(relaxed = true)
     val callback = LibrarySessionCallback(
       mediaItemProvider = mockk(),
@@ -161,12 +162,16 @@ class LibrarySessionCallbackTest {
       bookmarkRepo = mockk(),
       intentHolder = mockk(),
       positionUpdater = mockk(),
-      context = mockk(),
+      context = context,
     )
+    val controller = mockk<MediaSession.ControllerInfo> {
+      every { packageName } returns context.packageName
+    }
+    val session = mockk<MediaSession>(relaxed = true)
 
     val result = callback.onCustomCommand(
-      session = mockk<MediaSession>(),
-      controller = mockk(),
+      session = session,
+      controller = controller,
       customCommand = CustomCommand.SeekBack.toSessionCommand(),
       args = Bundle.EMPTY,
     ).get()
@@ -175,14 +180,79 @@ class LibrarySessionCallbackTest {
     verify(exactly = 1) { player.seekBack() }
 
     val forwardResult = callback.onCustomCommand(
-      session = mockk<MediaSession>(),
-      controller = mockk(),
+      session = session,
+      controller = controller,
       customCommand = CustomCommand.SeekForward.toSessionCommand(),
       args = Bundle.EMPTY,
     ).get()
 
     forwardResult.resultCode shouldBe SessionResult.RESULT_SUCCESS
     verify(exactly = 1) { player.seekForward() }
+  }
+
+  @Test
+  fun `untrusted packages cannot run custom commands`() {
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val player = mockk<VoicePlayer>(relaxed = true)
+    val callback = LibrarySessionCallback(
+      mediaItemProvider = mockk(),
+      scope = mockk(),
+      player = player,
+      bookSearchParser = mockk(),
+      bookSearchHandler = mockk(),
+      currentBookStoreId = mockk(),
+      bookRepository = mockk(),
+      doubleClickHandlerStore = mockk(),
+      tripleClickHandlerStore = mockk(),
+      bookmarkRepo = mockk(),
+      intentHolder = mockk(),
+      positionUpdater = mockk(),
+      context = context,
+    )
+    val controller = mockk<MediaSession.ControllerInfo> {
+      every { packageName } returns "com.evil.reader"
+    }
+
+    val result = callback.onCustomCommand(
+      session = mockk<MediaSession>(relaxed = true),
+      controller = controller,
+      customCommand = CustomCommand.SeekBack.toSessionCommand(),
+      args = Bundle.EMPTY,
+    ).get()
+
+    result.resultCode shouldBe SessionResult.RESULT_ERROR_PERMISSION_DENIED
+    verify(exactly = 0) { player.seekBack() }
+  }
+
+  @Test
+  fun `onConnect rejects unknown packages`() {
+    val context: Context = ApplicationProvider.getApplicationContext()
+    val player = mockk<VoicePlayer>(relaxed = true)
+    val callback = LibrarySessionCallback(
+      mediaItemProvider = mockk(),
+      scope = mockk(),
+      player = player,
+      bookSearchParser = mockk(),
+      bookSearchHandler = mockk(),
+      currentBookStoreId = mockk(),
+      bookRepository = mockk(),
+      doubleClickHandlerStore = mockk(),
+      tripleClickHandlerStore = mockk(),
+      bookmarkRepo = mockk(),
+      intentHolder = mockk(),
+      positionUpdater = mockk(),
+      context = context,
+    )
+    val controller = mockk<MediaSession.ControllerInfo> {
+      every { packageName } returns "com.evil.reader"
+    }
+
+    val result = callback.onConnect(
+      session = mockk<MediaSession>(relaxed = true),
+      controller = controller,
+    )
+
+    result.isAccepted shouldBe false
   }
 
   @Test

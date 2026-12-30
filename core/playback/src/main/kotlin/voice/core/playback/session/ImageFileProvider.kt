@@ -11,11 +11,12 @@ import java.io.File
 class ImageFileProvider(private val application: Application) {
 
   internal fun uri(file: File): Uri {
+    val shareable = resolveShareableCover(application, file)
     return FileProvider
       .getUriForFile(
         application,
         application.packageName + ".coverprovider",
-        file,
+        shareable,
       )
       .also { uri ->
         // These are necessary to grant the cover uri file permissions.
@@ -41,3 +42,18 @@ class ImageFileProvider(private val application: Application) {
       }
   }
 }
+
+/** Keep the FileProvider path and this canonical check in sync: only `bookCovers/` may be shared. */
+internal fun resolveShareableCover(
+  application: Application,
+  file: File,
+): File {
+  val coversDirectory = File(application.filesDir, COVERS_DIRECTORY).canonicalFile
+  val canonical = file.canonicalFile
+  require(canonical.startsWith(coversDirectory)) {
+    "Refusing to share a file outside $COVERS_DIRECTORY"
+  }
+  return canonical
+}
+
+private const val COVERS_DIRECTORY = "bookCovers"

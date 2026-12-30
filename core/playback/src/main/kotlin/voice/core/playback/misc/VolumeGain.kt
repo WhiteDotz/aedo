@@ -16,15 +16,16 @@ class VolumeGainSetter {
     gain: Decibel,
     audioSession: Int,
   ) {
-    Logger.v("set gain=$gain, session=$audioSession")
-    if (gain == Decibel.Zero) {
+    val clampedGain = VolumeGain.clampGain(gain)
+    Logger.v("set gain=$clampedGain, session=$audioSession")
+    if (clampedGain == Decibel.Zero) {
       reset()
       Logger.v("Decibel=Zero. Detach the effect.")
       return
     }
 
-    if (!updateCurrentConfiguration(audioSession, gain)) {
-      createNewConfiguration(audioSession, gain)
+    if (!updateCurrentConfiguration(audioSession, clampedGain)) {
+      createNewConfiguration(audioSession, clampedGain)
     }
   }
 
@@ -100,7 +101,15 @@ class VolumeGainSetter {
 @Inject
 class VolumeGain(private val volumeGainSetter: VolumeGainSetter) {
 
-  var gain: Decibel by Delegates.observable(Decibel(0F)) { _, _, _ -> updateLoudnessEnhancer() }
+  private var currentGain: Decibel = Decibel(0F)
+
+  var gain: Decibel
+    get() = currentGain
+    set(value) {
+      currentGain = clampGain(value)
+      updateLoudnessEnhancer()
+    }
+
   var audioSessionId: Int? by Delegates.observable(null) { _, _, _ -> updateLoudnessEnhancer() }
 
   private fun updateLoudnessEnhancer() {
@@ -115,5 +124,15 @@ class VolumeGain(private val volumeGainSetter: VolumeGainSetter) {
 
   companion object {
     val MAX_GAIN = Decibel(9F)
+
+    fun clampGain(gain: Decibel): Decibel {
+      val value = gain.value
+      return when {
+        value.isNaN() -> Decibel(0F)
+        value < 0F -> Decibel(0F)
+        value > MAX_GAIN.value -> MAX_GAIN
+        else -> gain
+      }
+    }
   }
 }

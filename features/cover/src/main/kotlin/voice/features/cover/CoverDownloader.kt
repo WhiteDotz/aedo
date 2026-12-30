@@ -31,7 +31,7 @@ class CoverDownloader(
     val response = try {
       client.newCall(request).executeAsync()
     } catch (e: IOException) {
-      Logger.w(e, "Failed to download cover from $url")
+      Logger.w(e, "Failed to download cover image")
       return null
     }
     return withContext(Dispatchers.IO) {
@@ -45,7 +45,7 @@ class CoverDownloader(
           file
         }
       } catch (e: IOException) {
-        Logger.w(e, "Failed to save cover from $url")
+        Logger.w(e, "Failed to save cover image")
         null
       }
     }

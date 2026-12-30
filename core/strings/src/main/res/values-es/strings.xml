@@ -193,6 +193,8 @@
   <string name="remote_probe_not_found">No hay carpeta de audiolibros en esa dirección</string>
   <string name="remote_probe_unreachable">No se llega al servidor: %1$s</string>
   <string name="remote_probe_invalid_url">Esa dirección no es válida</string>
+  <string name="remote_url_error_userinfo">No pongas el usuario y la contraseña en la dirección; usa los campos de abajo</string>
+  <string name="remote_url_error_http_private_only">HTTP sin cifrar solo se permite en la red local o en un servidor Tailscale. Usa HTTPS para direcciones públicas.</string>
   <string name="remote_save">Guardar</string>
   <string name="profile_title">¿Quién escucha en este teléfono?</string>
   <string name="profile_explanation">Cada persona tiene su perfil para que su avance nunca se mezcle con el de nadie más.</string>

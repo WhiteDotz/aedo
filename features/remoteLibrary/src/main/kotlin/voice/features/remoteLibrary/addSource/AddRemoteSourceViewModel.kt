@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import voice.core.common.DispatcherProvider
 import voice.core.common.MainScope
 import voice.core.common.RetainedViewModel
@@ -42,17 +41,14 @@ class AddRemoteSourceViewModel(
   private val _state = MutableStateFlow(AddRemoteSourceViewState())
   val state: StateFlow<AddRemoteSourceViewState> = _state.asStateFlow()
 
-  fun onUrlChange(value: String) = _state.update { it.copy(url = value, probe = null, invalidUrl = false) }
+  fun onUrlChange(value: String) = _state.update { it.copy(url = value, probe = null, urlError = null) }
 
   fun onUsernameChange(value: String) = _state.update { it.copy(username = value, probe = null) }
 
   fun onPasswordChange(value: String) = _state.update { it.copy(password = value, probe = null) }
 
   fun probe() {
-    val base = normalizedBase() ?: run {
-      _state.update { it.copy(invalidUrl = true, probe = null) }
-      return
-    }
+    val base = normalizedBase() ?: return
     scope.launch {
       _state.update { it.copy(probing = true, probe = null) }
       val result = client.probe(draft(base).libraryUrl(), credentialsOrNull())
@@ -92,13 +88,15 @@ class AddRemoteSourceViewModel(
 
   private val draftId = UUID.randomUUID().toString()
 
-  /** `100.123.45.30:5010` → `http://100.123.45.30:5010/`; anything OkHttp can't parse is invalid. */
+  /** `100.123.45.30:5010` → `http://100.123.45.30:5010/`; policy is in [RemoteSourceUrlPolicy]. */
   private fun normalizedBase(): HttpUrl? {
-    val typed = _state.value.url.trim()
-    if (typed.isEmpty()) return null
-    val withScheme = if (typed.contains("://")) typed else "http://$typed"
-    val url = withScheme.toHttpUrlOrNull() ?: return null
-    return url.newBuilder().query(null).fragment(null).build()
+    return when (val result = RemoteSourceUrlPolicy.normalize(_state.value.url)) {
+      is RemoteUrlResult.Valid -> result.base
+      is RemoteUrlResult.Invalid -> {
+        _state.update { it.copy(urlError = result.error, probe = null) }
+        null
+      }
+    }
   }
 
   @AssistedFactory

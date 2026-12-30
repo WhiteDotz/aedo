@@ -8,7 +8,7 @@ data class AddRemoteSourceViewState(
   val password: String = "",
   val probing: Boolean = false,
   val probe: ProbeResult? = null,
-  val invalidUrl: Boolean = false,
+  val urlError: RemoteUrlError? = null,
   val saving: Boolean = false,
 ) {
   val canSave: Boolean get() = probe is ProbeResult.Ok && !saving

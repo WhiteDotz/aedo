@@ -35,8 +35,8 @@ public class UrlImportWorker(
     val url = inputData.getString(KEY_URL)?.toHttpUrlOrNull() ?: return Result.failure()
     setForeground(graph.downloadNotifications.foregroundInfo(id, title(), null))
     return try {
-      val folder = graph.directUrlImporter.import(url)
-      Logger.d("Imported $url into $folder")
+      graph.directUrlImporter.import(url)
+      Logger.d("Imported url successfully")
       Result.success()
     } catch (e: CancellationException) {
       throw e
@@ -44,7 +44,7 @@ public class UrlImportWorker(
       Logger.w(e, "Not an audiobook url")
       Result.failure(workDataOf(KEY_ERROR to (e.message ?: "unsupported")))
     } catch (e: IOException) {
-      Logger.w(e, "Importing $url failed (attempt $runAttemptCount)")
+      Logger.w(e, "Importing url failed (attempt $runAttemptCount)")
       if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure(workDataOf(KEY_ERROR to (e.message ?: "io")))
     }
   }

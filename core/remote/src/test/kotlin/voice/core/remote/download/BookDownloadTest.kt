@@ -65,7 +65,7 @@ class BookDownloadTest {
 
   @Test
   fun `a foreground service that cannot start does not stop the download`() = runTest {
-    coEvery { downloader.download(any(), any(), any(), any(), any()) } returns Unit
+    coEvery { downloader.download(any(), any(), any(), any(), any(), any()) } returns Unit
 
     val result = BookDownload(graph).run(
       workId = UUID.randomUUID(),
@@ -81,7 +81,7 @@ class BookDownloadTest {
 
   @Test
   fun `an unexpected error marks the book failed instead of leaving it downloading`() = runTest {
-    coEvery { downloader.download(any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
+    coEvery { downloader.download(any(), any(), any(), any(), any(), any()) } throws IllegalStateException("boom")
 
     val result = BookDownload(graph).run(UUID.randomUUID(), "src1", "a.m4b", attempt = 0, hooks = hooks())
 

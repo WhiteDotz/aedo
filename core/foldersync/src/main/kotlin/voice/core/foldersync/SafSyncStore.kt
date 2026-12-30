@@ -5,7 +5,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import dev.zacsweers.metro.Inject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * The sync files of every device, in a `.voice` folder inside a library folder. The folder's name starts with a dot,
@@ -24,10 +26,12 @@ class SafSyncStore(private val context: Context) {
       .filter { it.name.startsWith("sync-") && it.name.endsWith(".json") }
       .mapNotNull { child ->
         val uri = DocumentsContract.buildDocumentUriUsingTree(folder, child.id)
-        context.contentResolver.openInputStream(uri)
-          ?.use { it.readBytes().decodeToString() }
-          ?.let(::parseSyncFile)
-          ?.let { child.name to it }
+        val text = runCatching {
+          context.contentResolver.openInputStream(uri)?.use { input ->
+            readSyncFileText(input, MAX_SYNC_FILE_BYTES)
+          }
+        }.getOrNull() ?: return@mapNotNull null
+        parseSyncFile(text)?.let { child.name to it }
       }
       .toMap()
   }
@@ -86,3 +90,22 @@ class SafSyncStore(private val context: Context) {
 }
 
 private const val FOLDER_NAME = ".voice"
+private const val MAX_SYNC_FILE_BYTES = 1L * 1024 * 1024
+
+/** Reads a sync sidecar up to [maxBytes], or returns null when the file is larger. */
+internal fun readSyncFileText(
+  input: InputStream,
+  maxBytes: Long,
+): String? {
+  val output = ByteArrayOutputStream()
+  val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+  var total = 0L
+  while (true) {
+    val read = input.read(buffer)
+    if (read < 0) break
+    total += read
+    if (total > maxBytes) return null
+    output.write(buffer, 0, read)
+  }
+  return output.toByteArray().decodeToString()
+}

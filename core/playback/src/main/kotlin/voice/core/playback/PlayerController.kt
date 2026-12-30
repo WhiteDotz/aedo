@@ -178,8 +178,8 @@ class PlayerController(
     val book = bookRepository.get(bookId) ?: return false
     if (loggedBookId != bookId) {
       loggedBookId = bookId
-      // Context for the diagnostic log: what was playing when something went wrong.
-      Logger.i("Libro en reproducción: ${book.content.name} — ${book.content.author ?: "autor desconocido"}")
+      // Context for the diagnostic log: the app is playing (no title/author in the log).
+      Logger.i("Libro en reproducción")
     }
     controller.setMediaItem(mediaItemProvider.mediaItem(book))
     controller.prepare()

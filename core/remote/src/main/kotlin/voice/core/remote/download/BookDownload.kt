@@ -42,7 +42,7 @@ internal class BookDownload(private val graph: BookDownloadWorker.Graph) {
       hooks.foreground(graph.downloadNotifications.foregroundInfo(workId, book.displayName, null))
     } catch (e: IllegalStateException) {
       // Android 12+ refuses a foreground service started from the background (a Wi-Fi-only download that had to wait)
-      Logger.w(e, "No foreground service for the download of $relativePath; going on without it")
+      Logger.w(e, "No foreground service for the book download; going on without it")
     }
     graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Downloading, null)
     return try {
@@ -55,7 +55,7 @@ internal class BookDownload(private val graph: BookDownloadWorker.Graph) {
       DownloadProgressBus.clear(sourceId, relativePath)
       throw e
     } catch (e: IOException) {
-      Logger.w(e, "Downloading $relativePath failed (attempt $attempt)")
+      Logger.w(e, "Downloading a book failed (attempt $attempt)")
       if (attempt + 1 < MAX_ATTEMPTS) {
         DownloadProgressBus.clear(sourceId, relativePath)
         ListenableWorker.Result.retry()
@@ -66,7 +66,7 @@ internal class BookDownload(private val graph: BookDownloadWorker.Graph) {
       }
     } catch (e: Exception) {
       // anything else would end the work with the card stuck on "downloading"
-      Logger.w(e, "Downloading $relativePath failed")
+      Logger.w(e, "Downloading a book failed")
       DownloadProgressBus.clear(sourceId, relativePath)
       graph.remoteBookRepo.setState(sourceId, relativePath, DownloadState.Failed, null)
       ListenableWorker.Result.failure()

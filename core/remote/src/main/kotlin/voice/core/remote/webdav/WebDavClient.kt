@@ -33,7 +33,7 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
       .build()
     okHttpClient.newCall(request).executeAsync().use { response ->
       response.requireSuccess("PROPFIND")
-      val body = response.body.string()
+      val body = response.readBodyLimited(MAX_LIST_BYTES, "PROPFIND")
       try {
         MultiStatusParser.parse(body, url)
       } catch (e: SAXException) {
@@ -109,7 +109,7 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
     okHttpClient.newCall(request(url, credentials).get().build()).executeAsync().use { response ->
       if (response.code == 404) return@withContext null
       response.requireSuccess("GET")
-      response.body.string()
+      response.readBodyLimited(MAX_TEXT_BYTES, "GET")
     }
   }
 
@@ -146,9 +146,33 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
     if (!isSuccessful) throw WebDavException(code, "$verb ${request.url}")
   }
 
-  private companion object {
-    val XML = "application/xml; charset=utf-8".toMediaType()
-    const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?>""" +
+  private fun Response.readBodyLimited(
+    limitBytes: Long,
+    verb: String,
+  ): String {
+    val declared = body.contentLength()
+    if (declared > limitBytes) throw IOException("$verb response is too large")
+    val bytes = body.byteStream().use { input ->
+      val output = java.io.ByteArrayOutputStream()
+      val buffer = ByteArray(16 * 1024)
+      var total = 0L
+      while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        total += read
+        if (total > limitBytes) throw IOException("$verb response is too large")
+        output.write(buffer, 0, read)
+      }
+      output.toByteArray()
+    }
+    return bytes.decodeToString()
+  }
+
+  public companion object {
+    public const val MAX_LIST_BYTES: Long = 8L * 1024 * 1024
+    public const val MAX_TEXT_BYTES: Long = 1L * 1024 * 1024
+    private val XML = "application/xml; charset=utf-8".toMediaType()
+    private const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?>""" +
       """<D:propfind xmlns:D="DAV:"><D:prop><D:displayname/><D:resourcetype/><D:getcontentlength/><D:getlastmodified/></D:prop></D:propfind>"""
   }
 }

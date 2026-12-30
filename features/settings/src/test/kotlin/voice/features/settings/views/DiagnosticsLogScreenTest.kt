@@ -76,4 +76,22 @@ class DiagnosticsLogScreenTest {
     assertEquals("ERROR", severityOf("2026-11-09 20:16:03.000 | v1.2.3 | ERROR | Algo falló"))
     assertEquals(null, severityOf("sin campos"))
   }
+
+  @Test
+  fun `copy and share content is redacted`() {
+    val entries = listOf(
+      "2026-11-09 20:16:03.000 | v1.2.3 | ERROR | " +
+        "GET https://user:secret@books.example.com/dav/Dune.m4b?token=abc123",
+      "2026-11-09 20:16:04.000 | v1.2.3 | ERROR | " +
+        "Can't read content://com.android.externalstorage.documents/tree/primary%3ALibros",
+    )
+
+    val content = shareableDiagnosticContent(entries)
+
+    assertEquals(false, content.contains("secret"))
+    assertEquals(false, content.contains("token=abc123"))
+    assertEquals(false, content.contains("Dune.m4b"))
+    assertEquals(false, content.contains("content://"))
+    assertEquals(true, content.contains("https://books.example.com"))
+  }
 }

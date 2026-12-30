@@ -33,7 +33,7 @@ class WebDavSyncStore(
         val text = try {
           client.getText(entry.url, auth)
         } catch (e: IOException) {
-          Logger.w(e, "Can't read ${entry.url}")
+          Logger.w(e, "Can't read a sync sidecar")
           null
         } ?: return@mapNotNull null
         // a device may be writing it right now

@@ -156,7 +156,7 @@ public class RemoteCoverCache(
       throw e
     } catch (e: IOException) {
       part?.delete()
-      Logger.w(e, "Cover of ${book.relativePath} not written")
+      Logger.w(e, "Cover of a remote book not written")
       false
     }
   }
@@ -236,7 +236,7 @@ public class RemoteCoverCache(
       }
     } catch (e: IOException) {
       if (e !is WebDavException || e.code != 404) onReadFailure()
-      Logger.w(e, "Cover of ${book.relativePath} not fetched")
+      Logger.w(e, "Cover of a remote book not fetched")
       null
     }
   }

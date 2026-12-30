@@ -593,6 +593,8 @@
   <string name="remote_probe_not_found">No audiobooks folder at that address</string>
   <string name="remote_probe_unreachable">Can\'t reach the server: %1$s</string>
   <string name="remote_probe_invalid_url">That is not a valid address</string>
+  <string name="remote_url_error_userinfo">Don\'t put the user and password in the address; use the fields below</string>
+  <string name="remote_url_error_http_private_only">Unencrypted HTTP is only allowed for a local network or Tailscale server. Use HTTPS for public addresses.</string>
   <string name="remote_save">Save</string>
   <string name="profile_title">Who listens on this phone?</string>
   <string name="profile_explanation">Each person has their own profile so their progress never mixes with anyone else\'s.</string>

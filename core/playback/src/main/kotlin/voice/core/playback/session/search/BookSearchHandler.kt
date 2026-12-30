@@ -18,7 +18,7 @@ class BookSearchHandler(
 ) {
 
   suspend fun handle(search: VoiceSearch): Book? {
-    Logger.i("handle $search")
+    Logger.i("handle search mediaFocus=${search.mediaFocus}")
     return when (search.mediaFocus) {
       MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE -> searchByArtist(search)
       MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE,

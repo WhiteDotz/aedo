@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Aedo talks to a home WebDAV server over plain HTTP (spec §4.14: LAN / tailnet, HTTPS is v2), and the
-  listener types that address, so no fixed domain list can describe it. Cleartext is therefore allowed for
-  every host. The app sends nothing anywhere else (no telemetry); the only other network use is cover search
-  over HTTPS.
+  Aedo talks to a user-supplied home WebDAV server (LAN / CGNAT / Tailscale) and direct URLs. Android
+  cannot express private IP ranges or user-chosen hosts, so the platform config permits cleartext;
+  the app's RemoteSourceUrlPolicy allows plain HTTP only for private/local/tailnet hosts and rejects
+  public HTTP (HTTPS required) and URLs with embedded credentials. Diagnostics and logs never include
+  URLs' paths/queries; diagnostics are redacted before persisting. No telemetry is sent.
 
-  Lint's InsecureBaseConfiguration is suppressed deliberately: the product decision is documented above and
-  the alternative (a fixed domain allow-list) cannot work while the server address is user-supplied.
+  Lint's InsecureBaseConfiguration is suppressed deliberately: the alternative (a fixed domain
+  allow-list) cannot work while the server address is user-supplied.
 -->
 <network-security-config xmlns:tools="http://schemas.android.com/tools">
   <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
