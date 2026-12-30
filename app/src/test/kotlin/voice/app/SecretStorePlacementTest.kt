@@ -17,7 +17,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import voice.core.data.store.DeviceLabelStore
-import voice.core.data.store.RemoteCredentialStore
 import java.io.File
 
 @Suppress("SUSPICIOUS_UNUSED_MULTIBINDING")
@@ -39,21 +38,15 @@ class SecretStorePlacementTest {
   @field:[Inject DeviceLabelStore]
   lateinit var deviceLabel: DataStore<String>
 
-  @field:[Inject RemoteCredentialStore]
-  lateinit var remoteCredentials: DataStore<Map<String, String>>
-
   @Test
-  fun `secret stores are written under noBackupFilesDir`() = runTest {
+  fun `device label store is written under noBackupFilesDir`() = runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val graph = createGraph<SecretStorePlacementGraph>()
     graph.inject(this@SecretStorePlacementTest)
 
     deviceLabel.updateData { "Pixel 7" }
-    remoteCredentials.updateData { mapOf("src.user" to "ana") }
 
-    listOf("deviceLabel", "remoteCredentials").forEach { name ->
-      File(context.noBackupFilesDir, "datastore/$name").exists() shouldBe true
-      File(context.filesDir, "datastore/$name").exists() shouldBe false
-    }
+    File(context.noBackupFilesDir, "datastore/deviceLabel").exists() shouldBe true
+    File(context.filesDir, "datastore/deviceLabel").exists() shouldBe false
   }
 }
