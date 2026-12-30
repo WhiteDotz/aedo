@@ -67,6 +67,7 @@ class DiagnosticLogTest {
     log.log("INFO", "handle VoiceSearch(query=frank herbert dune, mediaFocus=artist, album=Dune, artist=Frank Herbert)")
     log.log("AVISO", "password=hunter2 token=zzz user=casa")
 
+    log.flush()
     val onDisk = logFile.readText()
     val shared = log.content()
     val secrets = listOf(
