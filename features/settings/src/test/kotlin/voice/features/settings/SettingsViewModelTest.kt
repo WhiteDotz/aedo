@@ -289,7 +289,7 @@ class SettingsViewModelTest {
     current = granted
     viewModel.knockMeter().first() shouldBe 250.0
 
-    verify(exactly = 2) { knockDetector.meter() }
+    verify(exactly = 2) { knockDetector.meter().let { } }
   }
 
   @Test
