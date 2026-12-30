@@ -17,6 +17,14 @@ public interface SleepProgressGate {
   /** Opens the tail of a timer. Each call starts a new run, identified by [State.runId]. */
   public fun stopCounting()
 
+  /**
+   * Restores a tail that was already open before a process death, keeping its original run id so
+   * the existing [voice.core.data.sleeptimer.SleepStop] floor is preserved instead of overwritten.
+   */
+  public fun restoreStopped(runId: Long) {
+    stopCounting()
+  }
+
   /** Closes the tail: the next saved position is real again. */
   public fun resumeCounting()
 

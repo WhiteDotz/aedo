@@ -174,6 +174,7 @@ class BackupRulesTest {
       "datastore/sleepStop",
       "datastore/sleepTimerStart",
       "datastore/sleepTimerChain",
+      "datastore/sleepTimerSnapshot",
     )
   }
 }

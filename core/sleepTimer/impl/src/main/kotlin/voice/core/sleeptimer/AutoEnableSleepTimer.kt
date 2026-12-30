@@ -30,6 +30,9 @@ class AutoEnableSleepTimer(
     playStateManager.flow
       .filter { it == Playing }
       .onEach {
+        // Let a timer left by a previous process restore first; otherwise this could arm a fresh
+        // default timer on top of (or instead of) the one the listener already had running.
+        sleepTimer.awaitRestored()
         val autoSleepTimerPreference = sleepTimerPreferenceStore.data.first()
         if (shouldEnableSleepTimer(
             autoSleepTimer = autoSleepTimerPreference,

@@ -16,6 +16,9 @@ interface SleepTimer {
    */
   fun extend(extra: Duration) {}
 
+  /** Suspends until the timer finished restoring any state left by a previous process. */
+  suspend fun awaitRestored() {}
+
   /**
    * @param boundaryId identifies the chapter boundary that was crossed. Boundaries fire again when
    * playback re-crosses them, so the timer counts each one only once per armed timer — otherwise

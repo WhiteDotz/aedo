@@ -25,6 +25,10 @@ public annotation class SleepStopStore
 @Qualifier
 public annotation class SleepTimerChainStore
 
+/** The armed sleep timer, persisted so it survives a process death. */
+@Qualifier
+public annotation class SleepTimerSnapshotStore
+
 @Qualifier
 public annotation class GridModeStore
 
