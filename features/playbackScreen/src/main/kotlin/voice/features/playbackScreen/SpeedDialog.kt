@@ -7,7 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import voice.core.ui.accessibleSlider
 import java.text.DecimalFormat
@@ -20,7 +20,7 @@ internal fun SpeedDialog(
   dialogState: BookPlayDialogViewState.SpeedDialog,
   viewModel: BookPlayViewModel,
 ) {
-  val locale = LocalResources.current.configuration.locales.get(0) ?: Locale.getDefault()
+  val locale = LocalConfiguration.current.locales.get(0) ?: Locale.getDefault()
   val speedValue = stringResource(
     StringsR.string.playback_speed_value,
     formatSpeedValue(dialogState.speed, locale),

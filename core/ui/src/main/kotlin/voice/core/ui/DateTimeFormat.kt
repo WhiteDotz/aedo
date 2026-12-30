@@ -3,7 +3,7 @@ package voice.core.ui
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import java.time.Instant
 import java.time.ZoneId
@@ -48,7 +48,7 @@ fun formatLocalTime(
 @Composable
 fun rememberLocalTimeFormatter(): DateTimeFormatter {
   val context = LocalContext.current
-  val locale = LocalResources.current.configuration.locales.get(0)!!
+  val locale = LocalConfiguration.current.locales.get(0)!!
   return remember(context, locale) {
     localTimeFormatter(is24HourFormat = DateFormat.is24HourFormat(context), locale = locale)
   }
@@ -57,7 +57,7 @@ fun rememberLocalTimeFormatter(): DateTimeFormatter {
 @Composable
 fun rememberLocalDateTimeFormatter(): DateTimeFormatter {
   val context = LocalContext.current
-  val locale = LocalResources.current.configuration.locales.get(0)!!
+  val locale = LocalConfiguration.current.locales.get(0)!!
   return remember(context, locale) {
     localDateTimeFormatter(is24HourFormat = DateFormat.is24HourFormat(context), locale = locale)
   }
