@@ -200,6 +200,7 @@ class SeriesGroupingTest {
         screenshot("series-editor")
         compose.onNodeWithText("Save series").performClick()
         waitForGroup("Chrysalis")
+        compose.onRoot().printToLog("SeriesGroupingTree")
         compose.onNodeWithText(titles[1]).assertIsDisplayed()
         // Covers and title starts align; short Books captions need not reserve a second line.
         listOf(GridMode.BOOKS to 2, GridMode.GRID to 2, GridMode.LIST to 2, GridMode.BOOKS to 3).forEach { (mode, count) ->

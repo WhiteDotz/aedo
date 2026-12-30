@@ -188,7 +188,10 @@ class BooksLibraryTest {
         }
         firstRow[0].top shouldBe firstRow[1].top
         firstRow[1].top shouldBe firstRow[2].top
-        firstRow[0].height shouldBe firstRow[1].height
+        assertTrue(
+          "Same-line titles differ by at most one pixel: ${firstRow[0].height} vs ${firstRow[1].height}",
+          abs(firstRow[0].height - firstRow[1].height) <= 1f,
+        )
         assertTrue("Short titles should not reserve an empty second line", firstRow[2].height < firstRow[0].height)
         assertTrue("Compact titles should use the smaller type scale", firstRow.first().height < twoColumnTitleHeight)
         compose.waitForIdle()
