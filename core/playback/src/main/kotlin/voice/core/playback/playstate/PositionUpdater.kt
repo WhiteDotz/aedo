@@ -134,18 +134,16 @@ class PositionUpdater(
       recordSleepTail(gate.runId, snapshot)
       return
     }
-    bookRepo.updateBook(snapshot.mediaId.bookId) { content ->
-      if (snapshot.mediaId.chapterId in content.chapters) {
-        Logger.d("${snapshot.positionMs} is the new position!")
-        content.copy(
-          currentChapter = snapshot.mediaId.chapterId,
-          positionInChapter = snapshot.positionMs,
-          lastPlayedAt = Instant.now(),
-        )
-      } else {
-        Logger.w("${snapshot.mediaId} not in $content")
-        content
-      }
+    val updated = bookRepo.updateProgress(
+      id = snapshot.mediaId.bookId,
+      currentChapter = snapshot.mediaId.chapterId,
+      positionInChapter = snapshot.positionMs,
+      lastPlayedAt = Instant.now(),
+    )
+    if (updated) {
+      Logger.d("${snapshot.positionMs} is the new position!")
+    } else {
+      Logger.w("${snapshot.mediaId} not in book")
     }
   }
 

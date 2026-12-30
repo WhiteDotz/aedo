@@ -10,7 +10,10 @@ import kotlinx.coroutines.sync.withLock
 import voice.core.data.Book
 import voice.core.data.BookContent
 import voice.core.data.BookId
+import voice.core.data.ChapterId
 import voice.core.logging.api.Logger
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -21,6 +24,10 @@ public class BookRepositoryImpl(
 
   private var warmedUp = false
   private val mutex = Mutex()
+
+  // A 1 Hz progress write changes one BookContent; reuse the already-built Book for every other
+  // entry instead of re-mapping the whole library and re-reading every chapter on each emission.
+  private val booksByContent = ConcurrentHashMap<BookId, CachedBook>()
 
   private suspend fun warmUp() {
     if (warmedUp) return
@@ -39,7 +46,7 @@ public class BookRepositoryImpl(
       .map { contents ->
         contents.filter { it.isActive }
           .mapNotNull { content ->
-            content.book()
+            content.cachedBook()
           }
       }
   }
@@ -47,16 +54,16 @@ public class BookRepositoryImpl(
   override suspend fun all(): List<Book> {
     return contentRepo.all()
       .filter { it.isActive }
-      .mapNotNull { it.book() }
+      .mapNotNull { it.cachedBook() }
   }
 
   override fun flow(id: BookId): Flow<Book?> {
     return contentRepo.flow(id)
-      .map { it?.book() }
+      .map { it?.cachedBook() }
   }
 
   override suspend fun get(id: BookId): Book? {
-    return contentRepo.get(id)?.book()
+    return contentRepo.get(id)?.cachedBook()
   }
 
   override suspend fun updateBook(
@@ -66,6 +73,25 @@ public class BookRepositoryImpl(
     mutex.withLock {
       contentRepo.update(id, update)
     }
+  }
+
+  override suspend fun updateProgress(
+    id: BookId,
+    currentChapter: ChapterId,
+    positionInChapter: Long,
+    lastPlayedAt: Instant,
+  ): Boolean {
+    return mutex.withLock {
+      contentRepo.updateProgress(id, currentChapter, positionInChapter, lastPlayedAt)
+    }
+  }
+
+  private suspend fun BookContent.cachedBook(): Book? {
+    val cached = booksByContent[id]
+    if (cached != null && cached.content == this) return cached.book
+    val book = book() ?: return null
+    booksByContent[id] = CachedBook(this, book)
+    return book
   }
 
   private suspend fun BookContent.book(): Book? {
@@ -83,3 +109,8 @@ public class BookRepositoryImpl(
     )
   }
 }
+
+private data class CachedBook(
+  val content: BookContent,
+  val book: Book,
+)

@@ -10,6 +10,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import voice.core.data.BookContent
 import voice.core.data.BookId
+import voice.core.data.ChapterId
+import java.time.Instant
 
 @Dao
 public interface BookContentDao {
@@ -39,6 +41,29 @@ public interface BookContentDao {
 
   @Query("SELECT * FROM content2")
   public suspend fun all(): List<BookContent>
+
+  @Query("SELECT EXISTS(SELECT 1 FROM content2)")
+  public suspend fun hasAny(): Boolean
+
+  /**
+   * Writes only the playback progress columns. Unlike a REPLACE insert of the whole row, this does
+   * not rewrite the book's metadata (name, author, chapters, cover...) while a book is playing.
+   */
+  @Query(
+    """
+    UPDATE content2
+    SET currentChapter = :currentChapter,
+        positionInChapter = :positionInChapter,
+        lastPlayedAt = :lastPlayedAt
+    WHERE id = :bookId
+    """,
+  )
+  public suspend fun updateProgress(
+    bookId: BookId,
+    currentChapter: ChapterId,
+    positionInChapter: Long,
+    lastPlayedAt: Instant,
+  ): Int
 
   @Query(
     """

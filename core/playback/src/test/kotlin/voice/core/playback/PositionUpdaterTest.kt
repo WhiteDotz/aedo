@@ -5,12 +5,11 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import io.kotest.matchers.shouldBe
-import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +18,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Test
-import voice.core.data.BookContent
 import voice.core.data.BookId
 import voice.core.data.Chapter
 import voice.core.data.ChapterId
@@ -37,7 +35,7 @@ class PositionUpdaterTest {
   @Test
   fun `disabling experimental persistence restarts the save cadence immediately`() = runTest {
     val repo = mockk<BookRepository> {
-      coEvery { updateBook(any(), any()) } just Runs
+      coEvery { updateProgress(any(), any(), any(), any()) } returns true
     }
     val featureFlag = MemoryFeatureFlag(true)
     val playStateManager = PlayStateManager().apply {
@@ -49,17 +47,17 @@ class PositionUpdaterTest {
     updater.attachTo(player)
     runCurrent()
     advanceTimeBy(1.minutes.inWholeMilliseconds)
-    coVerify(exactly = 0) { repo.updateBook(any(), any()) }
+    coVerify(exactly = 0) { repo.updateProgress(any(), any(), any(), any()) }
 
     featureFlag.value = false
     runCurrent()
     advanceTimeBy(999L)
     runCurrent()
-    coVerify(exactly = 0) { repo.updateBook(any(), any()) }
+    coVerify(exactly = 0) { repo.updateProgress(any(), any(), any(), any()) }
 
     advanceTimeBy(1L)
     runCurrent()
-    coVerify(exactly = 1) { repo.updateBook(any(), any()) }
+    coVerify(exactly = 1) { repo.updateProgress(any(), any(), any(), any()) }
     updater.release()
   }
 
@@ -71,11 +69,22 @@ class PositionUpdaterTest {
       oldBook.id to oldBook.content,
       newBook.id to newBook.content,
     )
+    val lastPlayedAt = slot<Instant>()
     val repo = mockk<BookRepository> {
-      coEvery { updateBook(any(), any()) } answers {
+      coEvery { updateProgress(any(), any(), any(), capture(lastPlayedAt)) } answers {
         val id = firstArg<BookId>()
-        val update = secondArg<(BookContent) -> BookContent>()
-        contents[id] = update(contents.getValue(id))
+        val chapterId = secondArg<ChapterId>()
+        val content = contents.getValue(id)
+        if (chapterId in content.chapters) {
+          contents[id] = content.copy(
+            currentChapter = chapterId,
+            positionInChapter = thirdArg(),
+            lastPlayedAt = lastPlayedAt.captured,
+          )
+          true
+        } else {
+          false
+        }
       }
     }
     val oldItem = mediaItem(oldBook.id, oldBook.currentChapter.id)
@@ -107,9 +116,15 @@ class PositionUpdaterTest {
     val book = testBook("book")
     var positionMs = 1_000L
     var saved = book.content
+    val lastPlayedAt = slot<Instant>()
     val repo = mockk<BookRepository> {
-      coEvery { updateBook(book.id, any()) } answers {
-        saved = secondArg<(BookContent) -> BookContent>()(saved)
+      coEvery { updateProgress(book.id, any(), any(), capture(lastPlayedAt)) } answers {
+        saved = saved.copy(
+          currentChapter = secondArg(),
+          positionInChapter = thirdArg(),
+          lastPlayedAt = lastPlayedAt.captured,
+        )
+        true
       }
     }
     val updater = PositionUpdater(
@@ -134,9 +149,15 @@ class PositionUpdaterTest {
   fun `the sleep tail records a floor instead of moving the saved position`() = runTest {
     val book = testBook("night")
     var saved = book.content
+    val lastPlayedAt = slot<Instant>()
     val repo = mockk<BookRepository> {
-      coEvery { updateBook(book.id, any()) } answers {
-        saved = secondArg<(BookContent) -> BookContent>()(saved)
+      coEvery { updateProgress(book.id, any(), any(), capture(lastPlayedAt)) } answers {
+        saved = saved.copy(
+          currentChapter = secondArg(),
+          positionInChapter = thirdArg(),
+          lastPlayedAt = lastPlayedAt.captured,
+        )
+        true
       }
     }
     val gate = FakeGate()

@@ -3,6 +3,8 @@ package voice.core.data.repo
 import kotlinx.coroutines.flow.Flow
 import voice.core.data.BookContent
 import voice.core.data.BookId
+import voice.core.data.ChapterId
+import java.time.Instant
 
 public interface BookContentRepo {
   public fun flow(): Flow<List<BookContent>>
@@ -26,6 +28,30 @@ public interface BookContentRepo {
     val updated = transform(current)
     if (updated != current) put(updated)
     return updated
+  }
+
+  /**
+   * Fast path for playback progress: updates only the current chapter, position and last-played
+   * timestamp when [currentChapter] belongs to the book. Returns false when the book is missing or
+   * the chapter is not part of it, leaving the row untouched.
+   */
+  @IgnorableReturnValue
+  public suspend fun updateProgress(
+    id: BookId,
+    currentChapter: ChapterId,
+    positionInChapter: Long,
+    lastPlayedAt: Instant,
+  ): Boolean {
+    val current = get(id) ?: return false
+    if (currentChapter !in current.chapters) return false
+    val updated = update(id) { content ->
+      content.copy(
+        currentChapter = currentChapter,
+        positionInChapter = positionInChapter,
+        lastPlayedAt = lastPlayedAt,
+      )
+    }
+    return updated != null
   }
 
   /** Re-read the backing store into the in-memory cache (used after an out-of-band restore). */

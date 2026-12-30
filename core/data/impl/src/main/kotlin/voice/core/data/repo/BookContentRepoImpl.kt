@@ -13,23 +13,43 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import voice.core.data.BookContent
 import voice.core.data.BookId
+import voice.core.data.ChapterId
 import voice.core.data.repo.internals.dao.BookContentDao
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 public class BookContentRepoImpl(private val dao: BookContentDao) : BookContentRepo {
 
   private val cacheMutex = Mutex()
+
+  @Volatile
   private var cacheFilled = false
+
+  // The list snapshot is what observers collect; byId is the O(1) lookup index used by single-book
+  // flows and targeted updates so they never scan the library.
   private val cache = MutableStateFlow<List<BookContent>?>(null)
+  private val byId = ConcurrentHashMap<BookId, BookContent>()
+  private val indexById = HashMap<BookId, Int>()
 
   private suspend fun fillCache() {
     if (cacheFilled) return
     cacheMutex.withLock {
       if (cacheFilled) return@withLock
-      cache.value = dao.all()
+      rebuildCache(dao.all())
       cacheFilled = true
     }
+  }
+
+  private fun rebuildCache(contents: List<BookContent>) {
+    byId.clear()
+    indexById.clear()
+    contents.forEachIndexed { index, content ->
+      byId[content.id] = content
+      indexById[content.id] = index
+    }
+    cache.value = contents
   }
 
   override fun flow(): Flow<List<BookContent>> {
@@ -44,31 +64,41 @@ public class BookContentRepoImpl(private val dao: BookContentDao) : BookContentR
   override fun flow(id: BookId): Flow<BookContent?> {
     return cache.onStart { fillCache() }
       .filterNotNull()
-      .map { contents -> contents.find { it.id == id } }
+      .map { byId[id] }
       .distinctUntilChanged()
   }
 
   override suspend fun get(id: BookId): BookContent? {
     fillCache()
-    return cache.value!!.find { it.id == id }
+    return byId[id]
   }
 
   override suspend fun setAllInactiveExcept(ids: List<BookId>) {
     fillCache()
+    val active = ids.toSet()
     cacheMutex.withLock {
-      val contents = cache.value!!.map { it.copy(isActive = it.id in ids) }
+      val contents = cache.value!!.map { it.copy(isActive = it.id in active) }
       contents.forEach { dao.insert(it) }
-      cache.value = contents
+      rebuildCache(contents)
     }
   }
 
   override suspend fun put(content: BookContent) {
     fillCache()
     cacheMutex.withLock {
-      val newContents = cache.value!!.toMutableList()
-      val index = newContents.indexOfFirst { it.id == content.id }
-      if (index == -1) newContents.add(content) else newContents[index] = content
+      val contents = cache.value!!
+      val index = indexById[content.id]
+      val newContents = if (index == null) {
+        ArrayList<BookContent>(contents.size + 1).apply {
+          addAll(contents)
+          add(content)
+        }
+      } else {
+        ArrayList(contents).also { it[index] = content }
+      }
       dao.insert(content)
+      indexById[content.id] = index ?: contents.size
+      byId[content.id] = content
       cache.value = newContents
     }
   }
@@ -79,23 +109,56 @@ public class BookContentRepoImpl(private val dao: BookContentDao) : BookContentR
   ): BookContent? {
     fillCache()
     return cacheMutex.withLock {
-      val contents = cache.value!!.toMutableList()
-      val index = contents.indexOfFirst { it.id == id }
-      if (index == -1) return@withLock null
+      val index = indexById[id] ?: return@withLock null
+      val contents = cache.value!!
       val current = contents[index]
       val updated = transform(current)
       if (updated != current) {
-        contents[index] = updated
+        val newContents = ArrayList(contents).also { it[index] = updated }
         dao.insert(updated)
-        cache.value = contents
+        byId[id] = updated
+        cache.value = newContents
       }
       updated
     }
   }
 
+  override suspend fun updateProgress(
+    id: BookId,
+    currentChapter: ChapterId,
+    positionInChapter: Long,
+    lastPlayedAt: Instant,
+  ): Boolean {
+    fillCache()
+    return cacheMutex.withLock {
+      val index = indexById[id] ?: return@withLock false
+      val contents = cache.value!!
+      val current = contents[index]
+      if (currentChapter !in current.chapters) return@withLock false
+      val updated = current.copy(
+        currentChapter = currentChapter,
+        positionInChapter = positionInChapter,
+        lastPlayedAt = lastPlayedAt,
+      )
+      if (updated != current) {
+        val rows = dao.updateProgress(
+          bookId = id,
+          currentChapter = currentChapter,
+          positionInChapter = positionInChapter,
+          lastPlayedAt = lastPlayedAt,
+        )
+        if (rows == 0) return@withLock false
+        val newContents = ArrayList(contents).also { it[index] = updated }
+        byId[id] = updated
+        cache.value = newContents
+      }
+      true
+    }
+  }
+
   override suspend fun invalidateCache() {
     cacheMutex.withLock {
-      cache.value = dao.all()
+      rebuildCache(dao.all())
       cacheFilled = true
     }
   }

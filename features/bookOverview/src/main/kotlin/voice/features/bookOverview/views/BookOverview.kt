@@ -293,7 +293,9 @@ fun BookOverviewScreen(
   )
 
   var showBottomSheet by remember { mutableStateOf(false) }
-  val flatBooks = viewState.books.values.flatMap { it.entries }.associate { it.toPair() }
+  val flatBooks = remember(viewState.books) {
+    viewState.books.values.flatMap { it.entries }.associate { it.toPair() }
+  }
   // Progress animates in each tile; only fields which affect membership/sorting rebuild sections.
   val sortInputs by remember(flatBooks) {
     derivedStateOf {
@@ -310,7 +312,9 @@ fun BookOverviewScreen(
       }
     }
   }
-  val current = viewState.books[BookOverviewCategory.CURRENT].orEmpty().keys.toList()
+  val current = remember(viewState.books) {
+    viewState.books[BookOverviewCategory.CURRENT].orEmpty().keys.toList()
+  }
   val sections = remember(flatBooks, current, viewState.organisation, shelfViewModel.filter, sortInputs) {
     librarySections(flatBooks, current, viewState.organisation ?: LibraryOrganisation(), shelfViewModel.filter)
   }

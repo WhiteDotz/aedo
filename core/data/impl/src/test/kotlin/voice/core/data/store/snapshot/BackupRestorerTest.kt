@@ -1,11 +1,15 @@
 package voice.core.data.store.snapshot
 
 import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -21,6 +25,7 @@ import voice.core.data.MarkData
 import voice.core.data.repo.BookContentRepoImpl
 import voice.core.data.repo.internals.AppDb
 import voice.core.data.repo.internals.MemoryDataStore
+import voice.core.data.repo.internals.dao.BookContentDao
 import java.io.File
 import java.time.Instant
 
@@ -45,10 +50,13 @@ class BackupRestorerTest {
   @After
   fun teardown() = db.close()
 
-  private fun restorer() = BackupRestorer(
+  private fun restorer(
+    bookContentDao: BookContentDao = db.bookContentDao(),
+    snapshotRing: SnapshotRing = ring,
+  ) = BackupRestorer(
     organisationDao = db.libraryOrganisationDao(),
-    ring = ring,
-    bookContentDao = db.bookContentDao(),
+    ring = snapshotRing,
+    bookContentDao = bookContentDao,
     bookmarkDao = db.bookmarkDao(),
     bookCharacterDao = db.bookCharacterDao(),
     chapterDao = db.chapterDao(),
@@ -83,6 +91,33 @@ class BackupRestorerTest {
   fun `restores content2 when room is empty`() = runTest {
     slot0.updateData { snapshotOf("a", "b") }
     restorer().restoreIfNeeded()
+    db.bookContentDao().all().map { it.id.value } shouldContainExactlyInAnyOrder listOf("a", "b")
+  }
+
+  @Test
+  fun `healthy library checks existence only and never reads the snapshot ring`() = runTest {
+    contentRepo.put(book("live", active = true))
+    val stores = listOf(CountingStore(slot0), CountingStore(slot1), CountingStore(slot2))
+    val dao = CountingBookContentDao(db.bookContentDao())
+
+    restorer(bookContentDao = dao, snapshotRing = SnapshotRing(stores)).restoreIfNeeded()
+
+    dao.calls shouldBe listOf("hasAny")
+    stores.sumOf { it.reads } shouldBe 0
+    db.bookContentDao().all().map { it.id.value } shouldContainExactlyInAnyOrder listOf("live")
+  }
+
+  @Test
+  fun `empty library uses the existence fast path before restoring from the ring`() = runTest {
+    slot0.updateData { snapshotOf("a", "b") }
+    val stores = listOf(CountingStore(slot0), CountingStore(slot1), CountingStore(slot2))
+    val dao = CountingBookContentDao(db.bookContentDao())
+
+    restorer(bookContentDao = dao, snapshotRing = SnapshotRing(stores)).restoreIfNeeded()
+
+    dao.calls.first() shouldBe "hasAny"
+    dao.calls.count { it == "hasAny" } shouldBe 1
+    stores.sumOf { it.reads } shouldBe 3
     db.bookContentDao().all().map { it.id.value } shouldContainExactlyInAnyOrder listOf("a", "b")
   }
 
@@ -407,4 +442,49 @@ class BackupRestorerTest {
     db.chapterDao().chapter(chapterId) shouldBe liveChapter
     db.bookContentDao().all().single().chapters shouldBe listOf(chapterId)
   }
+}
+
+private class CountingStore<T>(private val delegate: DataStore<T>) : DataStore<T> {
+  var reads = 0
+    private set
+
+  override val data: Flow<T> = flow {
+    reads++
+    emitAll(delegate.data)
+  }
+
+  override suspend fun updateData(transform: suspend (T) -> T): T = delegate.updateData(transform)
+}
+
+private class CountingBookContentDao(private val delegate: BookContentDao) : BookContentDao {
+  val calls = mutableListOf<String>()
+
+  override suspend fun insertContent(content: BookContent) = delegate.insertContent(content)
+
+  override suspend fun ensureOtherShelf() = delegate.ensureOtherShelf()
+
+  override suspend fun ensurePlacement(bookId: String) = delegate.ensurePlacement(bookId)
+
+  override suspend fun hasPlacement(bookId: String): Boolean = delegate.hasPlacement(bookId)
+
+  override suspend fun insert(content: BookContent) = delegate.insert(content)
+
+  override suspend fun all(): List<BookContent> {
+    calls += "all"
+    return delegate.all()
+  }
+
+  override suspend fun hasAny(): Boolean {
+    calls += "hasAny"
+    return delegate.hasAny()
+  }
+
+  override suspend fun updateProgress(
+    bookId: BookId,
+    currentChapter: ChapterId,
+    positionInChapter: Long,
+    lastPlayedAt: Instant,
+  ): Int = delegate.updateProgress(bookId, currentChapter, positionInChapter, lastPlayedAt)
+
+  override suspend fun search(query: String): List<BookId> = delegate.search(query)
 }

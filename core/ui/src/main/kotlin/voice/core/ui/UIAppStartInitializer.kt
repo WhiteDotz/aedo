@@ -11,6 +11,9 @@ import voice.core.initializer.AppInitializer
 class UIAppStartInitializer(private val themeModeState: ThemeModeState) : AppInitializer {
 
   override fun onAppStart(application: Application) {
+    // Background processes (download workers, playback without UI) do not need Coil or the theme.
+    // Skipping them avoids blocking their startup on the theme store read.
+    if (Application.getProcessName() != application.packageName) return
     Coil.setImageLoader(
       ImageLoader.Builder(application)
         .addLastModifiedToFileCacheKey(false)

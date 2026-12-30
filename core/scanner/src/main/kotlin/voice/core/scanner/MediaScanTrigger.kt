@@ -56,6 +56,11 @@ internal constructor(
   private val scanLock = Any()
   private var scanningJob: Job? = null
 
+  // Set when a coalesced request arrives while a scan is in flight: that scan is never cancelled;
+  // instead a single follow-up scan runs after it, so a burst of download completions cannot starve
+  // or repeat the SAF walk for every book.
+  private var pendingCoalescedScan = false
+
   @Volatile
   private var lastScanCompletedAt: Instant? = null
 
@@ -83,6 +88,20 @@ internal constructor(
     scanInternal(restartIfScanning = restartIfScanning, forceReParse = forceReParse, skipIfCompletedWithin = skipWindow)
   }
 
+  /**
+   * Asks for a scan after files were added, without cancelling a walk already in progress. When a scan
+   * is running, one follow-up runs once it finishes (any number of requests collapse into it); when
+   * idle, the scan starts immediately.
+   */
+  public fun scanCoalesced() {
+    scanInternal(
+      restartIfScanning = false,
+      forceReParse = false,
+      skipIfCompletedWithin = null,
+      coalesceIfActive = true,
+    )
+  }
+
   // Returns the Job that will (or already does) run this scan. The check-then-launch is guarded so two
   // concurrent callers can't both read the same prior job and leak duplicate scans.
   @IgnorableReturnValue
@@ -90,53 +109,95 @@ internal constructor(
     restartIfScanning: Boolean,
     forceReParse: Boolean,
     skipIfCompletedWithin: Duration? = null,
+    coalesceIfActive: Boolean = false,
   ): Job = synchronized(scanLock) {
     Logger.i("scanForFiles with restartIfScanning=$restartIfScanning, forceReParse=$forceReParse")
     val current = scanningJob
     if (current?.isActive == true && !restartIfScanning) {
+      if (coalesceIfActive) pendingCoalescedScan = true
       return@synchronized current
     }
+    // A new job scans the folder state from scratch; any pending coalesced request is covered by it.
+    pendingCoalescedScan = false
     val job = scope.launch {
+      val self = coroutineContext[Job]
       // Cancel any in-flight scan before marking active, so a restart can't leave the flag stuck.
       current?.cancelAndJoin()
-      val foldersWithUri = audiobookFolders.all().first()
-      val folderKeys = foldersWithUri
-        .flatMap { (type, files) -> files.map { type to it.uri } }
-        .toSet()
-      if (skipIfCompletedWithin != null &&
-        isFresh(lastScanCompletedAt, clock(), skipIfCompletedWithin) &&
-        folderKeys == lastScanFolderKeys
-      ) {
-        Logger.v("Skipping scan; last one completed within $skipIfCompletedWithin over the same folders")
-        return@launch
-      }
-      _scannerActive.value = true
       try {
-        measureTime {
-          val folders: Map<FolderType, List<CachedDocumentFile>> = foldersWithUri
-            .mapValues { (_, documentFilesWithUri) ->
-              documentFilesWithUri.map {
-                documentFileFactory.create(it.documentFile.uri)
+        var firstRun = true
+        while (true) {
+          runScanOnce(
+            forceReParse = if (firstRun) forceReParse else false,
+            skipIfCompletedWithin = if (firstRun) skipIfCompletedWithin else null,
+          )
+          firstRun = false
+          val keepGoing = synchronized(scanLock) {
+            if (pendingCoalescedScan) {
+              pendingCoalescedScan = false
+              true
+            } else {
+              if (scanningJob === self) {
+                scanningJob = null
+                _scannerActive.value = false
               }
+              false
             }
-          scanner.scan(folders, forceReParse)
-        }.also {
-          Logger.i("scan took $it")
+          }
+          if (!keepGoing) break
         }
-        // Only a run that got this far refreshes the window; a cancelled or thrown scan must not
-        // suppress the retry.
-        lastScanCompletedAt = clock()
-        lastScanFolderKeys = folderKeys
       } finally {
-        // Always clear the flag, even if the scan throws, so the progress indicator can't hang.
-        _scannerActive.value = false
+        synchronized(scanLock) {
+          if (scanningJob === self) {
+            scanningJob = null
+            pendingCoalescedScan = false
+            _scannerActive.value = false
+          }
+        }
       }
-
-      val books = bookRepo.all()
-      coverScanner.scan(books)
     }
     scanningJob = job
     job
+  }
+
+  private suspend fun runScanOnce(
+    forceReParse: Boolean,
+    skipIfCompletedWithin: Duration?,
+  ) {
+    val foldersWithUri = audiobookFolders.all().first()
+    val folderKeys = foldersWithUri
+      .flatMap { (type, files) -> files.map { type to it.uri } }
+      .toSet()
+    if (skipIfCompletedWithin != null &&
+      isFresh(lastScanCompletedAt, clock(), skipIfCompletedWithin) &&
+      folderKeys == lastScanFolderKeys
+    ) {
+      Logger.v("Skipping scan; last one completed within $skipIfCompletedWithin over the same folders")
+      return
+    }
+    _scannerActive.value = true
+    try {
+      measureTime {
+        val folders: Map<FolderType, List<CachedDocumentFile>> = foldersWithUri
+          .mapValues { (_, documentFilesWithUri) ->
+            documentFilesWithUri.map {
+              documentFileFactory.create(it.documentFile.uri)
+            }
+          }
+        scanner.scan(folders, forceReParse)
+      }.also {
+        Logger.i("scan took $it")
+      }
+      // Only a run that got this far refreshes the window; a cancelled or thrown scan must not
+      // suppress the retry.
+      lastScanCompletedAt = clock()
+      lastScanFolderKeys = folderKeys
+    } finally {
+      // Always clear the flag, even if the scan throws, so the progress indicator can't hang.
+      _scannerActive.value = false
+    }
+
+    val books = bookRepo.all()
+    coverScanner.scan(books)
   }
 
   /**
