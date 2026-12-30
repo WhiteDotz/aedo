@@ -237,7 +237,7 @@ class LibrarySessionCallback(
   ): ListenableFuture<SessionResult> {
     if (!session.isTrustedController(controller, controllerTrust)) {
       Logger.w("Rejected custom command from ${controller.packageName}")
-      return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+      return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
     }
     val command = CustomCommand.parse(customCommand, args)
       ?: return super.onCustomCommand(session, controller, customCommand, args)

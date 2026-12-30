@@ -46,6 +46,7 @@ public class WebDavClient(private val okHttpClient: OkHttpClient) {
   }
 
   /** What "test connection" tells the listener about [url]. Never throws. */
+  @IgnorableReturnValue
   public suspend fun probe(
     url: HttpUrl,
     credentials: WebDavCredentials?,
