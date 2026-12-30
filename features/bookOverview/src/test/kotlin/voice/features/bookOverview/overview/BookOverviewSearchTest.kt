@@ -96,7 +96,7 @@ class BookOverviewSearchTest {
         val results = state.searchViewState as? BookSearchViewState.SearchResults ?: continue
         if (results.query == "zzz") break
       }
-      val pending = state.searchViewState as BookSearchViewState.SearchResults
+      val pending = state.searchViewState
       pending.isLoading shouldBe true
       pending.books shouldBe emptyList()
 
@@ -106,7 +106,7 @@ class BookOverviewSearchTest {
         val results = state.searchViewState as? BookSearchViewState.SearchResults ?: continue
         if (results.query == "zzz" && !results.isLoading) break
       }
-      val noResults = state.searchViewState as BookSearchViewState.SearchResults
+      val noResults = state.searchViewState
       noResults.query shouldBe "zzz"
       noResults.books shouldBe emptyList()
       noResults.isLoading shouldBe false
@@ -117,7 +117,7 @@ class BookOverviewSearchTest {
         val results = state.searchViewState as? BookSearchViewState.SearchResults ?: continue
         if (results.query == "dune" && !results.isLoading) break
       }
-      val found = state.searchViewState as BookSearchViewState.SearchResults
+      val found = state.searchViewState
       found.books.map { it.name } shouldBe listOf("Dune")
     }
   }
