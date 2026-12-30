@@ -20,7 +20,7 @@ internal fun SpeedDialog(
   dialogState: BookPlayDialogViewState.SpeedDialog,
   viewModel: BookPlayViewModel,
 ) {
-  val locale = LocalConfiguration.current.locales.get(0) ?: Locale.getDefault()
+  val locale = LocalConfiguration.current.locales[0]
   val speedValue = stringResource(
     StringsR.string.playback_speed_value,
     formatSpeedValue(dialogState.speed, locale),
