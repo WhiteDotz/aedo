@@ -24,7 +24,8 @@ class DynamicColorResourcesTest {
 
   private fun resourceFile(relative: String): File {
     val roots = listOf("core/ui/src/main/res/$relative", "src/main/res/$relative")
-    var directory: File? = File(System.getProperty("user.dir")).absoluteFile
+    val userDir = requireNotNull(System.getProperty("user.dir"))
+    var directory: File? = File(userDir).absoluteFile
     while (directory != null) {
       roots.forEach { root ->
         val candidate = File(directory, root)
