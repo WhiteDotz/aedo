@@ -139,7 +139,7 @@ internal fun BackupScreen(
           stringResource(
             StringsR.string.backup_restore_confirm_message,
             entry.displayName,
-            entry.savedAt?.formatBackupTime() ?: stringResource(StringsR.string.backup_save_legacy),
+            entry.savedAt?.formatBackupTime(dateTimeFormatter) ?: stringResource(StringsR.string.backup_save_legacy),
           ),
         )
       },
