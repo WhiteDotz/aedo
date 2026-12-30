@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -190,6 +191,17 @@ internal fun BookmarkScreen(
         lazyListState.animateScrollToItem(index)
         onScrollConfirm()
       }
+    }
+    if (viewState.isLoading) {
+      Box(
+        modifier = Modifier
+          .padding(paddingValues)
+          .fillMaxSize(),
+        contentAlignment = Alignment.Center,
+      ) {
+        CircularProgressIndicator()
+      }
+      return@Scaffold
     }
     if (viewState.bookmarks.isEmpty()) {
       BookmarkEmptyState(Modifier.padding(paddingValues).fillMaxSize())

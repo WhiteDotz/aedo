@@ -47,7 +47,7 @@ internal fun BookPlayAppBar(
   onCharacterListClick: () -> Unit,
   onCustomizeToolbarClick: () -> Unit,
   onCloseClick: () -> Unit,
-  useLandscapeLayout: Boolean,
+  twoPaneLayout: Boolean,
   onEditChapterNamesClick: (() -> Unit)? = null,
 ) {
   val (pinnedActions, overflowActions) = partitionToolbarActions(
@@ -149,7 +149,7 @@ internal fun BookPlayAppBar(
       onCustomizeToolbarClick = onCustomizeToolbarClick,
     )
   }
-  if (useLandscapeLayout) {
+  if (twoPaneLayout) {
     TopAppBar(
       navigationIcon = {
         CloseIcon(onCloseClick)

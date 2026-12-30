@@ -1,11 +1,14 @@
 package voice.features.onboarding.completion
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -32,8 +35,10 @@ import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import voice.core.common.rootGraphAs
 import voice.core.ui.VoiceTheme
+import voice.features.onboarding.COMPLETION_ARTWORK_ASPECT_RATIO
 import voice.features.onboarding.OnboardingStep
 import voice.features.onboarding.R
+import voice.features.onboarding.onboardingIllustrationSize
 import voice.navigation.Destination
 import voice.navigation.NavEntryProvider
 import voice.core.strings.R as StringsR
@@ -94,20 +99,32 @@ private fun OnboardingCompletion(
       }
     },
     content = { contentPadding ->
-      Column(Modifier.padding(contentPadding)) {
-        if (shouldShowImage()) {
-          Image(
-            modifier = Modifier
-              .weight(1F)
-              .heightIn(max = 400.dp)
-              .padding(top = 32.dp, bottom = 24.dp, start = 24.dp, end = 24.dp)
-              .align(Alignment.CenterHorizontally),
-            painter = painterResource(id = R.drawable.completion_artwork),
-            contentDescription = null,
-          )
-        }
-
-        Column(Modifier.weight(2F)) {
+      BoxWithConstraints(
+        modifier = Modifier
+          .fillMaxSize()
+          .padding(contentPadding),
+      ) {
+        val illustrationSize = onboardingIllustrationSize(
+          availableWidth = maxWidth,
+          availableHeight = maxHeight,
+          aspectRatio = COMPLETION_ARTWORK_ASPECT_RATIO,
+        )
+        Column(
+          modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 96.dp),
+        ) {
+          if (shouldShowImage()) {
+            Image(
+              modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 24.dp, bottom = 16.dp)
+                .size(width = illustrationSize.width, height = illustrationSize.height),
+              painter = painterResource(id = R.drawable.completion_artwork),
+              contentDescription = null,
+            )
+          }
           Spacer(modifier = Modifier.size(16.dp))
           Text(
             modifier = Modifier.padding(horizontal = 24.dp),
@@ -120,6 +137,7 @@ private fun OnboardingCompletion(
             text = stringResource(StringsR.string.onboarding_completion_subtitle),
             style = MaterialTheme.typography.bodyLarge,
           )
+          Spacer(modifier = Modifier.size(16.dp))
         }
       }
     },

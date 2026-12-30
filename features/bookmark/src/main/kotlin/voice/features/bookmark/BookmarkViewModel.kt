@@ -54,6 +54,7 @@ class BookmarkViewModel(
 
   private var bookmarks by mutableStateOf<List<Bookmark>>(emptyList())
   private var chapters by mutableStateOf<List<Chapter>>(emptyList())
+  private var isLoading by mutableStateOf(true)
 
   private var shouldScrollTo by mutableStateOf<Bookmark.Id?>(null)
   private var dialogViewState: BookmarkDialogViewState by mutableStateOf(BookmarkDialogViewState.None)
@@ -78,6 +79,7 @@ class BookmarkViewModel(
           .sortedByDescending { it.addedAt }
         chapters = book.chapters
       }
+      isLoading = false
     }
     return BookmarkViewState(
       bookmarks = bookmarks.mapNotNull { bookmark ->
@@ -110,6 +112,7 @@ class BookmarkViewModel(
       },
       shouldScrollTo = shouldScrollTo,
       dialogViewState = dialogViewState,
+      isLoading = isLoading,
     )
   }
 

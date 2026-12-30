@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -127,7 +128,16 @@ internal fun ListeningLogScreen(
       )
     },
   ) { paddingValues ->
-    if (viewState.groups.isEmpty()) {
+    if (viewState.isLoading) {
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .padding(paddingValues),
+        contentAlignment = Alignment.Center,
+      ) {
+        CircularProgressIndicator()
+      }
+    } else if (viewState.groups.isEmpty()) {
       Box(
         modifier = Modifier
           .fillMaxSize()

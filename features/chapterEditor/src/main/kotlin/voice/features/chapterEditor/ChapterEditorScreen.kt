@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -155,10 +156,15 @@ private fun ChapterEditorContent(
 
     // The offset control is pinned above the scrolling chapter list so it stays reachable no
     // matter how far the user scrolls.
+    val layoutDirection = LocalLayoutDirection.current
     Column(
       modifier = Modifier
         .fillMaxSize()
-        .padding(top = contentPadding.calculateTopPadding()),
+        .padding(
+          start = contentPadding.calculateLeftPadding(layoutDirection),
+          top = contentPadding.calculateTopPadding(),
+          end = contentPadding.calculateRightPadding(layoutDirection),
+        ),
     ) {
       OffsetRow(
         offset = viewState.offset,

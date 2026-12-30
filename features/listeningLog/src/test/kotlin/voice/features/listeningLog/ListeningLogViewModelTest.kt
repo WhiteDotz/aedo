@@ -5,8 +5,10 @@ import app.cash.molecule.launchMolecule
 import app.cash.turbine.test
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -377,6 +379,48 @@ class ListeningLogViewModelTest {
         ListeningEventType.GoToChapter,
         entries.filterIsInstance<ListeningLogEntry.Transport>().single().type,
       )
+    }
+  }
+
+  @Test
+  fun `stays loading until the first session emission`() = runTest {
+    val gate = CompletableDeferred<Unit>()
+    val theBook = book(offset = 0)
+    val sessionRepo = mockk<ListeningSessionRepo>(relaxed = true) {
+      every { sessions(bookId) } returns flow {
+        gate.await()
+        emit(listOf(session()))
+      }
+    }
+    val eventRepo = mockk<ListeningEventRepo>(relaxed = true) {
+      every { events(bookId) } returns MutableStateFlow(emptyList())
+    }
+    val bookRepo = mockk<BookRepository>(relaxed = true) {
+      every { flow(bookId) } returns MutableStateFlow(theBook)
+    }
+    val overrideRepo = mockk<ChapterNameOverrideRepo>(relaxed = true) {
+      every { overridesForBook(bookId) } returns MutableStateFlow(emptyList())
+    }
+    val vm = ListeningLogViewModel(
+      sessionRepo = sessionRepo,
+      eventRepo = eventRepo,
+      bookRepo = bookRepo,
+      chapterNameOverrideRepo = overrideRepo,
+      playerController = mockk(relaxed = true),
+      navigator = mockk(relaxed = true),
+      context = androidx.test.core.app.ApplicationProvider.getApplicationContext(),
+      bookId = bookId,
+    )
+
+    backgroundScope.launchMolecule(RecompositionMode.Immediate) { vm.viewState() }.test {
+      val initial = awaitItem()
+      assertTrue(initial.isLoading)
+      assertTrue(initial.groups.isEmpty())
+
+      gate.complete(Unit)
+      var loaded = awaitItem()
+      while (loaded.isLoading) loaded = awaitItem()
+      assertTrue(loaded.groups.flatMap { it.entries }.any { it is ListeningLogEntry.Play })
     }
   }
 }

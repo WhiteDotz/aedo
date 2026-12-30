@@ -3,12 +3,12 @@ package voice.features.listeningLog
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import voice.core.common.RetainedViewModel
 import voice.core.common.resolveChapterName
@@ -64,10 +64,21 @@ class ListeningLogViewModel(
 
   @Composable
   fun viewState(): ListeningLogViewState {
-    val sessions by remember { sessionRepo.sessions(bookId) }.collectAsState(initial = emptyList())
-    val events by remember { eventRepo.events(bookId) }.collectAsState(initial = emptyList())
-    val book by remember { bookRepo.flow(bookId) }.collectAsState(initial = null)
-    val overrides by remember { chapterNameOverrideRepo.overridesForBook(bookId) }.collectAsState(initial = emptyList())
+    val sessionsState = loadableState(remember(bookId) { sessionRepo.sessions(bookId) })
+    val eventsState = loadableState(remember(bookId) { eventRepo.events(bookId) })
+    val bookState = loadableState(remember(bookId) { bookRepo.flow(bookId) })
+    val overridesState = loadableState(remember(bookId) { chapterNameOverrideRepo.overridesForBook(bookId) })
+    if (!sessionsState.isLoaded() || !eventsState.isLoaded() || !bookState.isLoaded() || !overridesState.isLoaded()) {
+      return ListeningLogViewState(
+        groups = emptyList(),
+        bookTitle = "",
+        isLoading = true,
+      )
+    }
+    val sessions = sessionsState.loadedValue()
+    val events = eventsState.loadedValue()
+    val book = bookState.loadedValue()
+    val overrides = overridesState.loadedValue()
     val groups = remember(sessions, events, book, overrides) {
       val offset = book?.content?.chapterNameOffset ?: 0
       val overrideMap = overrides.byMarkKey()
@@ -306,6 +317,25 @@ private data class TimedEntry(
   val entry: Raw,
 )
 
+private sealed interface Loadable<out T> {
+  data object Loading : Loadable<Nothing>
+
+  data class Loaded<T>(val value: T) : Loadable<T>
+}
+
+private fun Loadable<*>.isLoaded(): Boolean = this is Loadable.Loaded<*>
+
+@Suppress("UNCHECKED_CAST")
+private fun <T> Loadable<T>.loadedValue(): T = (this as Loadable.Loaded<T>).value
+
+@Composable
+private fun <T> loadableState(flow: Flow<T>): Loadable<T> {
+  val state = produceState<Loadable<T>>(initialValue = Loadable.Loading, key1 = flow) {
+    flow.collect { value = Loadable.Loaded(it) }
+  }
+  return state.value
+}
+
 private sealed interface Raw {
   data class Play(
     val session: ListeningSession,
@@ -319,6 +349,7 @@ private sealed interface Raw {
 data class ListeningLogViewState(
   val groups: List<ListeningLogGroup>,
   val bookTitle: String,
+  val isLoading: Boolean = false,
 )
 
 data class ListeningLogGroup(

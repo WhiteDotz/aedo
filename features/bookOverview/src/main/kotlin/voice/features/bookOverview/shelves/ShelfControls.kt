@@ -81,6 +81,7 @@ internal fun ShelfLibraryBar(
   onAddToSeries: () -> Unit,
   showRefresh: Boolean = false,
   isRefreshing: Boolean = false,
+  showRefreshProgress: Boolean = isRefreshing,
   onRefresh: () -> Unit = {},
 ) {
   var menu by remember { mutableStateOf(false) }
@@ -130,7 +131,7 @@ internal fun ShelfLibraryBar(
               enabled = !isRefreshing,
               onClick = onRefresh,
             ) {
-              if (isRefreshing) {
+              if (isRefreshing && showRefreshProgress) {
                 CircularProgressIndicator(
                   modifier = Modifier.size(20.dp),
                   strokeWidth = 2.dp,

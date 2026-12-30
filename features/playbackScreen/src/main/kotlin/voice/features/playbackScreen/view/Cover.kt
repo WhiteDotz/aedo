@@ -2,7 +2,6 @@ package voice.features.playbackScreen.view
 
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,15 +23,15 @@ internal fun Cover(
   sharedTransitionScope: SharedTransitionScope?,
   onClick: () -> Unit,
   cover: ImmutableFile?,
+  modifier: Modifier = Modifier,
 ) {
   AsyncImage(
-    modifier = Modifier
-      .fillMaxSize()
+    modifier = modifier
       .sharedBookCover(bookId, sharedTransitionScope)
       .clip(RoundedCornerShape(20.dp))
       // A single tap toggles playback; double tap stays free for the system zoom gesture.
       .clickable(onClickLabel = stringResource(id = StringsR.string.play_pause)) { onClick() },
-    contentScale = ContentScale.Crop,
+    contentScale = ContentScale.Fit,
     model = cover?.file,
     placeholder = painterResource(id = UiR.drawable.album_art),
     error = painterResource(id = UiR.drawable.album_art),

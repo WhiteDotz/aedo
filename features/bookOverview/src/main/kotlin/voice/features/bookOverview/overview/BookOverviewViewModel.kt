@@ -287,11 +287,16 @@ class BookOverviewViewModel(
       val recentBookSearch = remember {
         recentBookSearchDao.recentBookSearches()
       }.collectAsState(initial = emptyList()).value.reversed()
-      var searchBooks by remember {
-        mutableStateOf(emptyList<BookOverviewItemViewState>())
+      var loadedSearch by remember {
+        mutableStateOf<LoadedSearch?>(null)
       }
       LaunchedEffect(query) {
-        searchBooks = search.search(query).map { it.toItemViewState() }
+        if (query.isBlank()) {
+          loadedSearch = null
+          return@LaunchedEffect
+        }
+        val books = search.search(query).map { it.toItemViewState() }
+        loadedSearch = LoadedSearch(query = query, books = books)
       }
       val suggestedAuthors: List<String> by produceState(initialValue = emptyList()) {
         value = contentRepo.all()
@@ -301,12 +306,14 @@ class BookOverviewViewModel(
           .sortedNaturally()
       }
 
+      val currentSearch = loadedSearch?.takeIf { it.query == query }
       val bookSearchViewState = if (query.isNotBlank()) {
         BookSearchViewState.SearchResults(
           query = query,
-          books = searchBooks,
+          books = currentSearch?.books.orEmpty(),
           layoutMode = layoutMode,
           booksPerRow = booksPerRow,
+          isLoading = currentSearch == null,
         )
       } else {
         BookSearchViewState.EmptySearch(
@@ -424,3 +431,8 @@ private fun Book.itemViewState(
 
 // How stale the library may get before re-entering the overview triggers another automatic scan.
 private val ENTRY_SCAN_COOLDOWN = 5.minutes
+
+private data class LoadedSearch(
+  val query: String,
+  val books: List<BookOverviewItemViewState>,
+)
