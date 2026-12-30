@@ -65,6 +65,37 @@ class DiagnosticLogTest {
   }
 
   @Test
+  fun `flush persists queued entries in the order they were logged`() {
+    val log = createLog()
+    repeat(100) { index ->
+      log.event("Evento $index")
+    }
+
+    log.flush()
+
+    val lines = logFile.readLines()
+    assertEquals(100, lines.size)
+    assertEquals(
+      (0 until 100).map { "Evento $it" },
+      lines.map { line -> line.substringAfter(" | EVENTO | ") },
+    )
+  }
+
+  @Test
+  fun `clear discards entries still waiting for the writer`() {
+    val log = createLog()
+    repeat(20) { index ->
+      log.event("Evento $index")
+    }
+
+    log.clear()
+    log.flush()
+
+    assertTrue(log.entries().isEmpty())
+    assertTrue(!logFile.exists())
+  }
+
+  @Test
   fun `rotation drops the head and keeps whole recent entries`() {
     val log = createLog()
     repeat(4_000) { index ->

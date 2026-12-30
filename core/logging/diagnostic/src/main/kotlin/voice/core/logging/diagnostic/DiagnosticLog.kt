@@ -4,6 +4,10 @@ import java.io.File
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.ArrayDeque
+import java.util.concurrent.Executors
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Persistent, size-capped log the user can share from Settings as a bug report. Lives in the app's
@@ -19,21 +23,29 @@ class DiagnosticLog(
   private val clock: Clock,
 ) {
 
-  @Synchronized
+  private val fileLock = ReentrantLock(true)
+  private val queueLock = ReentrantLock()
+  private val idle = queueLock.newCondition()
+  private val pending = ArrayDeque<String>()
+  private var draining = false
+  private val writer = Executors.newSingleThreadExecutor { runnable ->
+    Thread(runnable, "diagnostic-log-writer").apply { isDaemon = true }
+  }
+
+  /** Returns immediately: formatting stays here, disk append and rotation run on the single writer thread. */
   fun log(
     severity: String,
     message: String,
   ) {
-    val timestamp = TIMESTAMP_FORMAT.format(LocalDateTime.now(clock))
-    // Continuation lines (stack traces) are indented so they stay part of the same entry.
-    val indentedMessage = message.lineSequence()
-      .mapIndexed { index, line ->
-        if (index == 0 || line.isBlank()) line else "  $line"
+    val entry = formatEntry(severity, message)
+    queueLock.withLock {
+      if (pending.size >= MAX_PENDING_ENTRIES) pending.removeFirst()
+      pending.addLast(entry)
+      if (!draining) {
+        draining = true
+        writer.execute(::drain)
       }
-      .joinToString("\n")
-    file.parentFile?.mkdirs()
-    file.appendText("$timestamp | v${versionName()} | $severity | $indentedMessage\n")
-    rotateIfNeeded()
+    }
   }
 
   /** A context event: screen opened, playback transition, sleep timer state, and so on. */
@@ -41,31 +53,90 @@ class DiagnosticLog(
     log(severity = SEVERITY_EVENT, message = message)
   }
 
+  /** Waits until every entry logged before this call is on disk. */
+  fun flush() {
+    queueLock.withLock {
+      while (draining || pending.isNotEmpty()) idle.await()
+    }
+  }
+
   /** The raw entries, oldest first, one per line group (indented lines belong to the entry above). */
-  @Synchronized
   fun entries(): List<String> {
-    if (!file.exists()) return emptyList()
-    val entries = mutableListOf<String>()
-    file.useLines { lines ->
-      lines.forEach { line ->
-        if (line.isBlank()) return@forEach
-        if (line.startsWith("  ") && entries.isNotEmpty()) {
-          entries[entries.size - 1] += "\n$line"
-        } else {
-          entries += line
+    flush()
+    return fileLock.withLock {
+      if (!file.exists()) return@withLock emptyList()
+      val entries = mutableListOf<String>()
+      file.useLines { lines ->
+        lines.forEach { line ->
+          if (line.isBlank()) return@forEach
+          if (line.startsWith("  ") && entries.isNotEmpty()) {
+            entries[entries.size - 1] += "\n$line"
+          } else {
+            entries += line
+          }
         }
       }
+      entries
     }
-    return entries
   }
 
   /** Everything on one string, for copying or sharing. */
-  @Synchronized
   fun content(): String = entries().joinToString("\n")
 
-  @Synchronized
+  /** Drops both what is already on disk and entries still waiting for the writer. */
   fun clear() {
-    file.delete()
+    fileLock.withLock {
+      queueLock.withLock { pending.clear() }
+      file.delete()
+    }
+  }
+
+  private fun formatEntry(
+    severity: String,
+    message: String,
+  ): String {
+    val timestamp = TIMESTAMP_FORMAT.format(LocalDateTime.now(clock))
+    // Continuation lines (stack traces) are indented so they stay part of the same entry.
+    val indentedMessage = message.lineSequence()
+      .mapIndexed { index, line ->
+        if (index == 0 || line.isBlank()) line else "  $line"
+      }
+      .joinToString("\n")
+    return "$timestamp | v${versionName()} | $severity | $indentedMessage\n"
+  }
+
+  private fun drain() {
+    try {
+      while (true) {
+        fileLock.withLock {
+          val entry = queueLock.withLock {
+            if (pending.isEmpty()) {
+              draining = false
+              idle.signalAll()
+              return
+            }
+            pending.removeFirst()
+          }
+          try {
+            appendAndRotate(entry)
+          } catch (_: Throwable) {
+            // a disk error must not wedge the writer; entries that cannot be written are dropped
+          }
+        }
+      }
+    } catch (_: Throwable) {
+      queueLock.withLock {
+        pending.clear()
+        draining = false
+        idle.signalAll()
+      }
+    }
+  }
+
+  private fun appendAndRotate(entry: String) {
+    file.parentFile?.mkdirs()
+    file.appendText(entry)
+    rotateIfNeeded()
   }
 
   private fun rotateIfNeeded() {
@@ -91,5 +162,6 @@ class DiagnosticLog(
 
     private const val MAX_LOG_BYTES = 300L * 1024
     private const val KEEP_BYTES = 150L * 1024
+    private const val MAX_PENDING_ENTRIES = 512
   }
 }

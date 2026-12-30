@@ -20,6 +20,7 @@ public interface BookmarkRepo {
   public suspend fun bookmarks(book: BookContent): List<Bookmark>
 
   /** Every bookmark of every book, re-emitted on any change; what the sync layer watches. */
+  @IgnorableReturnValue
   public fun flow(): Flow<List<Bookmark>>
 
   /** The bookmarks of [book]'s chapters, re-emitted on any change. */
