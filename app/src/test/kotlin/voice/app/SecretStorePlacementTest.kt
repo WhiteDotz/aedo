@@ -46,7 +46,7 @@ class SecretStorePlacementTest {
   fun `secret stores are written under noBackupFilesDir`() = runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val graph = createGraph<SecretStorePlacementGraph>()
-    graph.inject(this)
+    graph.inject(this@SecretStorePlacementTest)
 
     deviceLabel.updateData { "Pixel 7" }
     remoteCredentials.updateData { mapOf("src.user" to "ana") }
