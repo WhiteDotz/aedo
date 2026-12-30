@@ -24,14 +24,17 @@ class ChapterRepoImplTest {
   }
 
   @Test
-  fun `missing chapters are cached as null`() = runTest {
+  fun `missing chapters are not cached permanently`() = runTest {
     val dao = CountingChapterDao()
     val repo = ChapterRepoImpl(dao)
 
     repo.get(ChapterId("missing")) shouldBe null
     repo.get(ChapterId("missing")) shouldBe null
+    dao.singleQueries shouldBe 2
 
-    dao.singleQueries shouldBe 1
+    val inserted = chapter(0).copy(id = ChapterId("missing"))
+    repo.put(inserted)
+    repo.get(ChapterId("missing")) shouldBe inserted
   }
 
   @Test

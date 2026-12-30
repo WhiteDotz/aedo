@@ -2,6 +2,7 @@ package voice.core.data.repo
 
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import voice.core.data.Chapter
@@ -9,6 +10,7 @@ import voice.core.data.ChapterId
 import voice.core.data.repo.internals.dao.ChapterDao
 import voice.core.data.runForMaxSqlVariableNumber
 
+@SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 public class ChapterRepoImpl(private val dao: ChapterDao) : ChapterRepo {
 
@@ -27,7 +29,9 @@ public class ChapterRepoImpl(private val dao: ChapterDao) : ChapterRepo {
       cache[id]
     } else {
       val chapter = dao.chapter(id)
-      cache[id] = chapter
+      // Do not cache a miss: the scanner or a test can insert the chapter moments later, and a
+      // negative entry would make the book permanently look like it has a missing chapter.
+      if (chapter != null) cache[id] = chapter
       chapter
     }
   }
