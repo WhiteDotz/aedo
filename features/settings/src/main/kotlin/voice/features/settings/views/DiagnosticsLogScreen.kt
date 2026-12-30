@@ -265,8 +265,7 @@ internal fun filterEntriesByLevel(
 ): List<String> = if (filter == LevelFilter.ALL) entries else entries.filter { filter.matches(severityOf(it)) }
 
 /** Everything Copy and Share send goes through the same redaction layer, even if a log came from an older build. */
-internal fun shareableDiagnosticContent(entries: List<String>): String =
-  DiagnosticRedaction.redact(entries.joinToString("\n"))
+internal fun shareableDiagnosticContent(entries: List<String>): String = DiagnosticRedaction.redact(entries.joinToString("\n"))
 
 /** The severity of one entry, read from its header line; continuation lines belong to the entry above. */
 internal fun severityOf(entry: String): String? = entry
