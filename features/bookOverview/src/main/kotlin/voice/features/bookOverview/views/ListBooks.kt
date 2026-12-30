@@ -47,6 +47,7 @@ import coil.compose.AsyncImage
 import voice.core.data.BookId
 import voice.core.data.remote.DownloadState
 import voice.core.ui.ImmutableFile
+import voice.core.ui.formatDuration
 import voice.core.ui.sharedBookCover
 import voice.features.bookOverview.overview.BookOverviewItemViewState
 import voice.features.bookOverview.overview.BookOverviewLayoutMode
@@ -272,7 +273,10 @@ internal fun ListBookRow(
 internal fun BookOverviewItemViewState.statusLabel(): String {
   remote?.let { return it.statusLabel() }
   return when {
-    !finished -> remainingTime
+    !finished -> stringResource(
+      StringsR.string.book_time_remaining,
+      remainingTimeMs?.let { formatDuration(it) } ?: remainingTime,
+    )
     finishedOn != null -> stringResource(StringsR.string.book_finished_on, finishedOn)
     else -> stringResource(StringsR.string.book_header_completed)
   }

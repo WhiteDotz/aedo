@@ -20,6 +20,10 @@ data class BookOverviewItemViewState(
   val progress: Float,
   val id: BookId,
   val remainingTime: String,
+  /** Remaining wall-clock time in ms, for the localized status line. */
+  val remainingTimeMs: Long? = null,
+  /** Total audio duration in ms, for accessible seek descriptions on the mini player. */
+  val durationMs: Long = 0L,
   val finished: Boolean = false,
   /** Localized finish date; null while in progress, or when a finished book has no usable date. */
   val finishedOn: String? = null,
@@ -39,13 +43,16 @@ data class BookOverviewItemViewState(
  */
 internal fun Book.toItemViewState(finishedAt: Instant? = null): BookOverviewItemViewState {
   val finished = category == BookOverviewCategory.FINISHED
+  val remainingMs = realTimeRemainingMs()
   return BookOverviewItemViewState(
     name = content.name,
     author = content.author,
     cover = content.cover?.let(::ImmutableFile),
     id = id,
     progress = progress(),
-    remainingTime = formatTime(realTimeRemainingMs()),
+    remainingTime = formatTime(remainingMs),
+    remainingTimeMs = remainingMs,
+    durationMs = duration,
     finished = finished,
     finishedOn = if (finished) finishedOnLabel(finishedAt) else null,
     seriesGroup = content.seriesGroup,

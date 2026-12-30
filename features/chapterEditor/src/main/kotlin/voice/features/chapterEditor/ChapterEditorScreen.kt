@@ -399,7 +399,7 @@ private fun ChapterRow(
       IconButton(onClick = onEdit) {
         Icon(
           imageVector = Icons.Default.Edit,
-          contentDescription = stringResource(StringsR.string.chapter_editor_edit_name),
+          contentDescription = stringResource(StringsR.string.chapter_editor_edit_named, item.displayName),
           tint = if (item.isCurrent) {
             MaterialTheme.colorScheme.onPrimaryContainer
           } else {

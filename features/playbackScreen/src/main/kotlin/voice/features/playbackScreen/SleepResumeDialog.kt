@@ -25,11 +25,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import voice.core.ui.formatTime
+import voice.core.ui.rememberLocalTimeFormatter
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 import voice.core.strings.R as StringsR
 
 /**
@@ -46,7 +44,11 @@ internal fun SleepResumeDialog(
   val chapterLabel = dialogState.chapterName ?: stringResource(StringsR.string.sleep_resume_unknown_chapter)
   val stoppedChapterLabel = dialogState.stoppedChapterName ?: chapterLabel
   val stoppedPositionMs = dialogState.stoppedPositionMs ?: dialogState.floorPositionMs
-  val timeOfDay = timeOfDay(dialogState.asleepAtEpochMillis)
+  val localTimeFormatter = rememberLocalTimeFormatter()
+  fun formatTimeOfDay(epochMillis: Long): String {
+    return localTimeFormatter.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
+  }
+  val asleepAtText = formatTimeOfDay(dialogState.asleepAtEpochMillis)
   Dialog(onDismissRequest = viewModel::dismissSleepResume) {
     Surface(
       shape = MaterialTheme.shapes.extraLarge,
@@ -74,7 +76,7 @@ internal fun SleepResumeDialog(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-          text = timeOfDay,
+          text = asleepAtText,
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.outline,
         )
@@ -99,7 +101,7 @@ internal fun SleepResumeDialog(
             val label = if (start.armedMinutes > 0) {
               stringResource(
                 StringsR.string.sleep_resume_start_item,
-                timeOfDay(start.atEpochMillis),
+                formatTimeOfDay(start.atEpochMillis),
                 startChapterLabel,
                 formatTime(start.positionMs),
                 start.armedMinutes,
@@ -107,7 +109,7 @@ internal fun SleepResumeDialog(
             } else {
               stringResource(
                 StringsR.string.sleep_resume_start_item_no_duration,
-                timeOfDay(start.atEpochMillis),
+                formatTimeOfDay(start.atEpochMillis),
                 startChapterLabel,
                 formatTime(start.positionMs),
               )
@@ -168,9 +170,4 @@ internal fun SleepResumeDialog(
       },
     )
   }
-}
-
-private fun timeOfDay(epochMillis: Long): String {
-  val formatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault())
-  return Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(formatter)
 }

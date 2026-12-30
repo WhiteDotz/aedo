@@ -65,7 +65,7 @@ fun OnboardingExplanation(
           IconButton(onClick = onClose) {
             Icon(
               imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-              contentDescription = stringResource(id = StringsR.string.close),
+              contentDescription = stringResource(id = StringsR.string.back),
             )
           }
         },

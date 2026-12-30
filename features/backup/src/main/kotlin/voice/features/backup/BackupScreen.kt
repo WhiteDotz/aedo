@@ -48,12 +48,12 @@ import voice.core.data.store.snapshot.BackupEntry
 import voice.core.data.store.snapshot.BackupStatus
 import voice.core.data.store.snapshot.BackupStatusKind
 import voice.core.logging.api.Logger
+import voice.core.ui.rememberLocalDateTimeFormatter
 import voice.navigation.Destination
 import voice.navigation.NavEntryProvider
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import voice.core.strings.R as StringsR
 
 @ContributesTo(AppScope::class)
@@ -103,6 +103,7 @@ internal fun BackupScreen(
   val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
     if (uri != null) onChooseFolder(uri)
   }
+  val dateTimeFormatter = rememberLocalDateTimeFormatter()
   // Deleting a save is irreversible — for a data-protection feature, a mis-tap must not destroy one.
   var pendingDelete by remember { mutableStateOf<BackupEntry?>(null) }
   var pendingRestore by remember { mutableStateOf<BackupEntry?>(null) }
@@ -138,7 +139,7 @@ internal fun BackupScreen(
           stringResource(
             StringsR.string.backup_restore_confirm_message,
             entry.displayName,
-            entry.savedAt?.formatBackupTime() ?: stringResource(StringsR.string.backup_save_legacy),
+            entry.savedAt?.formatBackupTime(dateTimeFormatter) ?: stringResource(StringsR.string.backup_save_legacy),
           ),
         )
       },
@@ -233,7 +234,10 @@ internal fun BackupScreen(
         ListItem(
           headlineContent = { Text(stringResource(StringsR.string.backup_last)) },
           supportingContent = {
-            Text(viewState.lastBackup?.formatBackupTime() ?: stringResource(StringsR.string.backup_last_never))
+            Text(
+              viewState.lastBackup?.formatBackupTime(dateTimeFormatter)
+                ?: stringResource(StringsR.string.backup_last_never),
+            )
           },
         )
       }
@@ -326,9 +330,10 @@ private fun SaveRow(
   onRestore: () -> Unit,
   onDelete: () -> Unit,
 ) {
+  val dateTimeFormatter = rememberLocalDateTimeFormatter()
   ListItem(
     headlineContent = {
-      Text(save.savedAt?.formatBackupTime() ?: stringResource(StringsR.string.backup_save_legacy))
+      Text(save.savedAt?.formatBackupTime(dateTimeFormatter) ?: stringResource(StringsR.string.backup_save_legacy))
     },
     supportingContent = { Text(save.displayName, style = MaterialTheme.typography.bodySmall) },
     leadingContent = if (save.manual) {
@@ -383,11 +388,8 @@ private fun BackupStatus.message(): String {
   }
 }
 
-private fun Instant.formatBackupTime(): String {
-  return DateTimeFormatter
-    .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-    .withZone(ZoneId.systemDefault())
-    .format(this)
+private fun Instant.formatBackupTime(formatter: DateTimeFormatter): String {
+  return formatter.format(atZone(ZoneId.systemDefault()))
 }
 
 @Composable

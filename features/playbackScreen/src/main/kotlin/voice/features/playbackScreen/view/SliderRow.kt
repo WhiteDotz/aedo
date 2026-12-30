@@ -1,5 +1,6 @@
 package voice.features.playbackScreen.view
 
+import android.content.res.Resources
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,11 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import voice.core.ui.accessibleSlider
 import voice.core.ui.formatTime
 import kotlin.math.abs
 import kotlin.time.Duration
+import voice.core.strings.R as StringsR
 
 @Composable
 internal fun SliderRow(
@@ -90,12 +95,22 @@ internal fun SliderRow(
         ),
       )
     }
+    val resources = LocalResources.current
+    val progressLabel = stringResource(StringsR.string.playback_progress)
+    val progressState = sliderRowStateDescription(
+      resources = resources,
+      positionMs = (duration * displayedFraction.toDouble()).inWholeMilliseconds,
+      durationMs = duration.inWholeMilliseconds,
+      listenedMs = listenedFraction?.let { (duration * it.toDouble()).inWholeMilliseconds },
+      timerMs = timerFraction?.let { (duration * it.toDouble()).inWholeMilliseconds },
+    )
     Box(Modifier.weight(1F)) {
       SliderMarks(listenedFraction, timerFraction)
       Slider(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 8.dp),
+          .padding(horizontal = 8.dp)
+          .accessibleSlider(label = progressLabel, valueDescription = progressState),
         enabled = enabled,
         value = displayedFraction,
         onValueChange = {
@@ -168,3 +183,27 @@ private val SliderTrackInset = 10.dp
 private const val CATCH_UP_TOLERANCE_MS = 2_500L
 
 private const val HOLD_TIMEOUT_MS = 2_000L
+
+internal fun sliderRowStateDescription(
+  resources: Resources,
+  positionMs: Long,
+  durationMs: Long,
+  listenedMs: Long?,
+  timerMs: Long?,
+): String {
+  val progress = resources.getString(
+    StringsR.string.playback_progress_state,
+    formatTime(positionMs, durationMs),
+    formatTime(durationMs, durationMs),
+  )
+  val marks = buildList {
+    listenedMs?.let { add(resources.getString(StringsR.string.playback_mark_listened, formatTime(it, durationMs))) }
+    timerMs?.let { add(resources.getString(StringsR.string.playback_mark_timer, formatTime(it, durationMs))) }
+  }
+  if (marks.isEmpty()) return progress
+  return resources.getString(
+    StringsR.string.playback_progress_with_marks,
+    progress,
+    marks.reduce { acc, mark -> resources.getString(StringsR.string.playback_marks_summary, acc, mark) },
+  )
+}

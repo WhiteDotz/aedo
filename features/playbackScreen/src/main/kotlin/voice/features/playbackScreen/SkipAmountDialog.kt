@@ -10,8 +10,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import voice.core.ui.accessibleSlider
 import kotlin.math.roundToInt
 import voice.core.strings.R as StringsR
 
@@ -23,13 +25,16 @@ internal fun SkipAmountDialog(
   onDismiss: () -> Unit,
 ) {
   var value by remember { mutableFloatStateOf(seconds.toFloat()) }
+  val label = stringResource(StringsR.string.pref_seek_time)
+  val valueText = pluralStringResource(StringsR.plurals.seconds, value.roundToInt(), value.roundToInt())
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(stringResource(StringsR.string.pref_seek_time)) },
+    title = { Text(label) },
     text = {
       Column {
-        Text(pluralStringResource(StringsR.plurals.seconds, value.roundToInt(), value.roundToInt()))
+        Text(valueText)
         Slider(
+          modifier = Modifier.accessibleSlider(label = label, valueDescription = valueText),
           value = value,
           onValueChange = { value = it },
           valueRange = 3f..120f,

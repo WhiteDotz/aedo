@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -219,7 +220,8 @@ private fun CharacterItem(
     modifier = modifier
       .fillMaxWidth()
       .clickable(
-        onClickLabel = stringResource(StringsR.string.character_edit),
+        onClickLabel = stringResource(StringsR.string.character_edit_named, character.name),
+        role = Role.Button,
         onClick = onEdit,
       ),
     headlineContent = {
@@ -239,10 +241,15 @@ private fun CharacterItem(
       }
     },
     trailingContent = {
-      IconButton(onClick = onEdit) {
+      // Decorative: the whole row is the single edit target, so this icon must not add another one.
+      Box(
+        modifier = Modifier.size(48.dp),
+        contentAlignment = Alignment.Center,
+      ) {
         Icon(
           imageVector = Icons.Outlined.Edit,
-          contentDescription = stringResource(StringsR.string.character_edit),
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     },

@@ -148,6 +148,7 @@ class WidgetUpdater(
     remoteViews.setViewVisibility(R.id.rewindContainer, View.GONE)
     remoteViews.setViewVisibility(R.id.playPause, View.GONE)
     remoteViews.setViewVisibility(R.id.fastForwardContainer, View.GONE)
+    remoteViews.setContentDescription(R.id.playPause, "")
     remoteViews.setOnClickPendingIntent(R.id.wholeWidget, mainActivityIntentProvider.toCurrentBook())
     applyConfiguration(remoteViews, alpha, scale, seekSeconds)
     appWidgetManager.updateAppWidget(widgetId, remoteViews)
@@ -174,18 +175,24 @@ class WidgetUpdater(
     remoteViews.setViewVisibility(R.id.rewindContainer, View.VISIBLE)
     remoteViews.setViewVisibility(R.id.fastForwardContainer, View.VISIBLE)
     remoteViews.setOnClickPendingIntent(R.id.playPause, WidgetButtonReceiver.pendingIntent(context, WidgetButtonReceiver.Action.PlayPause))
+    // The whole container (icon + seconds label) is the tap target, not just the 36 dp glyph.
     remoteViews.setOnClickPendingIntent(
-      R.id.fastForward,
+      R.id.fastForwardContainer,
       WidgetButtonReceiver.pendingIntent(context, WidgetButtonReceiver.Action.FastForward),
     )
-    remoteViews.setOnClickPendingIntent(R.id.rewind, WidgetButtonReceiver.pendingIntent(context, WidgetButtonReceiver.Action.Rewind))
+    remoteViews.setOnClickPendingIntent(
+      R.id.rewindContainer,
+      WidgetButtonReceiver.pendingIntent(context, WidgetButtonReceiver.Action.Rewind),
+    )
 
-    val playIcon = if (playStateManager.playState == PlayStateManager.PlayState.Playing) {
+    val playing = playStateManager.playState == PlayStateManager.PlayState.Playing
+    val playIcon = if (playing) {
       UiR.drawable.ic_pause_white_36dp
     } else {
       UiR.drawable.ic_play_white_36dp
     }
     remoteViews.setImageViewResource(R.id.playPause, playIcon)
+    remoteViews.setContentDescription(R.id.playPause, widgetPlayPauseDescription(context, playing))
     remoteViews.setTextViewText(R.id.title, book.content.name)
     remoteViews.setTextViewText(R.id.summary, chapterName)
     remoteViews.setOnClickPendingIntent(R.id.wholeWidget, mainActivityIntentProvider.toCurrentBook())
@@ -216,11 +223,17 @@ class WidgetUpdater(
     scale: Float,
     seekSeconds: Int,
   ) {
-    val skipText = "${seekSeconds}s"
+    val skipText = widgetSkipLabel(context, seekSeconds)
     remoteViews.setTextViewText(R.id.rewindText, skipText)
     remoteViews.setTextViewText(R.id.fastForwardText, skipText)
-    remoteViews.setContentDescription(R.id.fastForward, context.getString(StringsR.string.widget_skip_forward, seekSeconds))
-    remoteViews.setContentDescription(R.id.rewind, context.getString(StringsR.string.widget_skip_back, seekSeconds))
+    remoteViews.setContentDescription(
+      R.id.fastForwardContainer,
+      context.getString(StringsR.string.widget_skip_forward, seekSeconds),
+    )
+    remoteViews.setContentDescription(
+      R.id.rewindContainer,
+      context.getString(StringsR.string.widget_skip_back, seekSeconds),
+    )
     remoteViews.setInt(R.id.widgetBackground, "setImageAlpha", alpha)
     // The icon tint lives in the layouts (android:tint), not here: a colour resolved in this process
     // gets baked into the RemoteViews, so switching the system theme left the icons on their old

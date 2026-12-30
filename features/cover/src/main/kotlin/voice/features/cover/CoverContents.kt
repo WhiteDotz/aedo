@@ -22,6 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import voice.core.strings.R
@@ -96,7 +99,12 @@ private fun ItemsContent(
       ) { index ->
         val item = items[index]
         if (item != null) {
-          CoverImage(onCoverClick = onCoverClick, item = item)
+          CoverImage(
+            item = item,
+            index = index + 1,
+            total = items.itemCount,
+            onCoverClick = onCoverClick,
+          )
         }
       }
     },
@@ -106,13 +114,20 @@ private fun ItemsContent(
 @Composable
 private fun CoverImage(
   item: SearchResponse.ImageResult,
+  index: Int,
+  total: Int,
   onCoverClick: (SearchResponse.ImageResult) -> Unit,
 ) {
+  val label = stringResource(R.string.cover_choose, index, total)
   AsyncImage(
     modifier = Modifier
-      .clickable {
+      .clickable(
+        role = Role.Button,
+        onClickLabel = label,
+      ) {
         onCoverClick(item)
       }
+      .semantics { contentDescription = label }
       .fillMaxWidth()
       .aspectRatio(item.width.toFloat() / item.height),
     model = item.thumbnail,

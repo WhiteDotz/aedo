@@ -17,7 +17,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import voice.core.strings.R
 
@@ -29,23 +35,33 @@ internal fun SkipButton(
   onLongClick: () -> Unit,
   enabled: Boolean = true,
 ) {
+  val label = pluralStringResource(
+    if (forward) R.plurals.skip_forward_seconds else R.plurals.skip_back_seconds,
+    seconds,
+    seconds,
+  )
+  val layoutDirection = LocalLayoutDirection.current
   Box(
     modifier = Modifier
+      .size(48.dp)
+      .semantics { contentDescription = label }
       .combinedClickable(
         enabled = enabled,
         interactionSource = remember { MutableInteractionSource() },
         indication = ripple(bounded = false),
+        onClickLabel = label,
         onClick = onClick,
         onLongClick = onLongClick,
         onLongClickLabel = stringResource(R.string.pref_seek_time),
-      )
-      .size(48.dp),
+      ),
     contentAlignment = Alignment.Center,
   ) {
     Icon(
       modifier = Modifier
         .fillMaxSize()
-        .scale(scaleX = if (forward) -1f else 1F, scaleY = 1f),
+        // AutoMirrored.Undo points left in LTR and right in RTL; cancel that mirror so rewind
+        // always points left and forward always points right, in both layout directions.
+        .scale(scaleX = skipIconScaleX(forward = forward, layoutDirection = layoutDirection), scaleY = 1f),
       imageVector = Icons.AutoMirrored.Filled.Undo,
       contentDescription = null,
     )
@@ -54,7 +70,17 @@ internal fun SkipButton(
       text = "$seconds",
       style = MaterialTheme.typography.labelSmall,
       color = MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.padding(top = 14.dp),
+      modifier = Modifier
+        .padding(top = 14.dp)
+        .clearAndSetSemantics {},
     )
   }
+}
+
+internal fun skipIconScaleX(
+  forward: Boolean,
+  layoutDirection: LayoutDirection,
+): Float {
+  val alreadyMirrored = layoutDirection == LayoutDirection.Rtl
+  return if (forward != alreadyMirrored) -1f else 1f
 }

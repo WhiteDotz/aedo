@@ -29,6 +29,7 @@ import voice.core.data.repo.ListeningSessionRepo
 import voice.core.playback.PlayerController
 import voice.core.strings.R
 import voice.core.ui.formatTime
+import voice.core.ui.localTimeFormatter
 import voice.navigation.Navigator
 import java.time.Instant
 import java.time.ZoneId
@@ -54,11 +55,10 @@ class ListeningLogViewModel(
   @Assisted private val bookId: BookId,
 ) : RetainedViewModel() {
 
-  // Respect the device's 12/24-hour setting and locale date order (mirrors the sleep timer's
-  // localTimeFormatter, which is internal to features:settings).
-  private val timeFormatter = DateTimeFormatter.ofPattern(
-    if (DateFormat.is24HourFormat(context)) "HH:mm" else "hh:mm a",
-    Locale.getDefault(),
+  // Shared formatter respects the device's 12/24-hour setting and locale date order.
+  private val timeFormatter = localTimeFormatter(
+    is24HourFormat = DateFormat.is24HourFormat(context),
+    locale = Locale.getDefault(),
   )
   private val dateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
 

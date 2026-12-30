@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import voice.core.playback.misc.Decibel
+import voice.core.ui.accessibleSlider
 import voice.core.strings.R as StringsR
 
 @Composable
@@ -22,6 +23,7 @@ internal fun VolumeGainDialog(
   dialogState: BookPlayDialogViewState.VolumeGainDialog,
   viewModel: BookPlayViewModel,
 ) {
+  val label = stringResource(id = StringsR.string.volume_boost)
   AlertDialog(
     onDismissRequest = { viewModel.dismissDialog() },
     confirmButton = {
@@ -30,12 +32,16 @@ internal fun VolumeGainDialog(
       }
     },
     title = {
-      Text(stringResource(id = StringsR.string.volume_boost))
+      Text(label)
     },
     text = {
       Column {
-        Text(stringResource(id = StringsR.string.volume_boost) + ": " + dialogState.valueFormatted)
+        Text("$label: ${dialogState.valueFormatted}")
         Slider(
+          modifier = Modifier.accessibleSlider(
+            label = label,
+            valueDescription = dialogState.valueFormatted,
+          ),
           valueRange = 0F..dialogState.maxGain.value,
           value = dialogState.gain.value,
           onValueChange = {
