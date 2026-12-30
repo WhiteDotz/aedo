@@ -135,9 +135,9 @@ fun FolderOverview() {
 @Composable
 private fun FolderOverviewView(
   viewState: FolderPickerViewState,
-  snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
   onAddClick: () -> Unit,
   onDeleteClick: (FolderPickerViewState.Item) -> Unit,
+  snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
   onCloseClick: () -> Unit,
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
