@@ -62,6 +62,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 class BookPlayViewModelTest {
@@ -90,6 +91,15 @@ class BookPlayViewModelTest {
       disable()
     } answers {
       stateFlow.value = SleepTimerState.Disabled
+    }
+    every {
+      extend(any())
+    } answers {
+      val current = stateFlow.value
+      if (current is SleepTimerState.Enabled.WithDuration) {
+        val extraNanos = firstArg<Long>()
+        stateFlow.value = SleepTimerState.Enabled.WithDuration(current.leftDuration + extraNanos.nanoseconds)
+      }
     }
   }
 
@@ -347,7 +357,7 @@ class BookPlayViewModelTest {
 
     viewModel.extendSleepTimer(15)
     yield()
-    verify(exactly = 1) { sleepTimer.enable(TimedWithDuration(35.minutes)) }
+    verify(exactly = 1) { sleepTimer.extend(15.minutes) }
     viewModel.dialogState.value shouldBe null
   }
 

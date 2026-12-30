@@ -10,6 +10,16 @@ interface SleepTimer {
   fun reset()
 
   /**
+   * Adds [extra] to the remaining time of a running duration timer without restarting it. The
+   * extension is added to the true remaining time (not the last published state snapshot), so
+   * repeated extensions do not accumulate extra seconds. No-op unless a duration timer is active.
+   */
+  fun extend(extra: Duration) {}
+
+  /** Suspends until the timer finished restoring any state left by a previous process. */
+  suspend fun awaitRestored() {}
+
+  /**
    * @param boundaryId identifies the chapter boundary that was crossed. Boundaries fire again when
    * playback re-crosses them, so the timer counts each one only once per armed timer — otherwise
    * skipping back over a boundary you already passed would burn a second chapter.

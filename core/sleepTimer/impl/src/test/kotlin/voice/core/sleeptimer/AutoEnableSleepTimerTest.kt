@@ -1,7 +1,10 @@
 package voice.core.sleeptimer
 
+import io.mockk.Runs
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,6 +35,9 @@ class AutoEnableSleepTimerMinimalTest {
     every {
       state
     } returns stateFlow
+    coEvery {
+      awaitRestored()
+    } just Runs
     every {
       enable(any())
     } answers {

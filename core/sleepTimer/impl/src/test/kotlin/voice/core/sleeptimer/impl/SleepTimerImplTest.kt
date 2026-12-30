@@ -1,5 +1,6 @@
 package voice.core.sleeptimer.impl
 
+import androidx.datastore.core.DataStore
 import io.kotest.matchers.collections.shouldBeStrictlyDecreasing
 import io.kotest.matchers.collections.shouldContainOnly
 import io.kotest.matchers.collections.shouldEndWith
@@ -15,6 +16,7 @@ import io.mockk.verify
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -25,6 +27,7 @@ import org.junit.BeforeClass
 import org.junit.Test
 import voice.core.common.DispatcherProvider
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.data.sleeptimer.SleepTimerSnapshot
 import voice.core.data.sleeptimer.SleepZoneMode
 import voice.core.logging.api.LogWriter
 import voice.core.logging.api.Logger
@@ -37,6 +40,8 @@ import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerImpl
 import voice.core.sleeptimer.SleepTimerMode
 import voice.core.sleeptimer.SleepTimerState
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -102,28 +107,284 @@ class SleepTimerImplTest {
   }
 
   private val fadeOutStore = MemoryDataStore(2.seconds)
+  private val snapshotStore = MemoryDataStore<SleepTimerSnapshot?>(null)
   private val testDispatcher = StandardTestDispatcher()
   private val testScope = TestScope(testDispatcher)
+  private var wallClockMs = 1_800_000_000_000L
 
-  private val sleepTimer: SleepTimer
+  private val sleepTimer: SleepTimer = newTimer()
 
-  init {
+  private fun newTimer(
+    snapshots: DataStore<SleepTimerSnapshot?> = snapshotStore,
+    gate: SleepProgressGateImpl = progressGate,
+  ): SleepTimerImpl {
     val dispatcherProvider = DispatcherProvider(testDispatcher, testDispatcher, testDispatcher)
-    sleepTimer = SleepTimerImpl(
+    return SleepTimerImpl(
       playStateManager,
       shakeDetector,
       sleepTimerPreferenceStore,
       playerController,
-      progressGate,
+      gate,
       knockDetector,
       fadeOutStore,
+      snapshots,
       dispatcherProvider,
-    )
+    ).also {
+      // Drive the monotonic countdown clock from the test scheduler's virtual time.
+      it.monotonicNanos = { testDispatcher.scheduler.currentTime * 1_000_000L }
+      it.currentTimeMillis = { wallClockMs }
+    }
   }
 
   @Test
   fun `initial state is disabled`() {
     sleepTimer.state.value shouldBe SleepTimerState.Disabled
+  }
+
+  @Test
+  fun `countdown finishes at the exact duration even when it is not a multiple of the tick`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(1234.milliseconds))
+
+    advanceTimeBy(1300.milliseconds)
+    runCurrent()
+
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+  }
+
+  @Test
+  fun `extending adds exactly the requested time to the real remaining time`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(4200.milliseconds)
+    runCurrent()
+    // Published state is still the 4.0s tick; the real remaining time is 5.8s.
+    sleepTimer.state.value shouldBe SleepTimerState.Enabled.WithDuration(6.seconds)
+
+    sleepTimer.extend(5.seconds)
+    sleepTimer.state.value shouldBe SleepTimerState.Enabled.WithDuration(10_800.milliseconds)
+
+    advanceTimeBy(10_700.milliseconds)
+    runCurrent()
+    sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+
+    advanceTimeBy(200.milliseconds)
+    runCurrent()
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+  }
+
+  @Test
+  fun `auto reset after an extension returns to the extended full duration`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(4200.milliseconds)
+    sleepTimer.extend(5.seconds)
+    advanceTimeBy(2.seconds)
+
+    playStateManager.playState = PlayStateManager.PlayState.Paused
+    advanceTimeBy(1.seconds)
+    playStateManager.playState = PlayStateManager.PlayState.Playing
+    runCurrent()
+
+    val state = sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+    ((state.leftDuration > 14.seconds) && (state.leftDuration <= 15.seconds)) shouldBe true
+  }
+
+  @Test
+  fun `extending out of fade-out releases the prepared knock detector`() = testScope.runTest {
+    fadeOutStore.updateData { 2.seconds }
+    sleepTimerPreferenceStore.updateData {
+      it.copy(shakeEnabled = false, knockEnabled = true, wakeWindowMinutes = 1)
+    }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(8.seconds)
+    runCurrent()
+    knockDetector.prepared shouldBe true
+
+    sleepTimer.extend(5.seconds)
+    knockDetector.prepared shouldBe false
+
+    // Fade-out starts again for the extended end (remaining hits 2s five seconds later).
+    advanceTimeBy(5.seconds)
+    runCurrent()
+    knockDetector.prepared shouldBe true
+  }
+
+  @Test
+  fun `repeated extensions do not accumulate extra seconds`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(4200.milliseconds)
+    sleepTimer.extend(5.seconds)
+    advanceTimeBy(1100.milliseconds)
+    sleepTimer.extend(5.seconds)
+
+    // 10s - 4.2s + 5s - 1.1s + 5s = 14.7s left at t=5.3s, so it must end at t=20.0s.
+    advanceTimeBy(14_600.milliseconds)
+    runCurrent()
+    sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+
+    advanceTimeBy(200.milliseconds)
+    runCurrent()
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+  }
+
+  @Test
+  fun `countdown survives a process restart using wall clock time`() = testScope.runTest {
+    val store = MemoryDataStore<SleepTimerSnapshot?>(null)
+    store.updateData {
+      SleepTimerSnapshot(
+        armedDurationMillis = 10_000L,
+        fullDurationMillis = 10_000L,
+        remainingMillis = 8_000L,
+        savedAtEpochMillis = wallClockMs,
+        counting = true,
+      )
+    }
+    wallClockMs += 2_000L
+    val restored = newTimer(snapshots = store)
+
+    runCurrent()
+    val state = restored.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+    ((state.leftDuration > 5.seconds) && (state.leftDuration <= 6.seconds)) shouldBe true
+
+    advanceTimeBy(5900.milliseconds)
+    runCurrent()
+    restored.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+
+    advanceTimeBy(200.milliseconds)
+    runCurrent()
+    restored.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+    runCurrent()
+    store.data.first() shouldBe null
+  }
+
+  @Test
+  fun `restored timer keeps its deadline without auto resetting when playback starts`() = testScope.runTest {
+    val store = MemoryDataStore<SleepTimerSnapshot?>(null)
+    store.updateData {
+      SleepTimerSnapshot(
+        armedDurationMillis = 10_000L,
+        fullDurationMillis = 10_000L,
+        remainingMillis = 8_000L,
+        savedAtEpochMillis = wallClockMs,
+        counting = true,
+      )
+    }
+    wallClockMs += 2_000L
+    playStateManager.playState = PlayStateManager.PlayState.Paused
+    val restored = newTimer(snapshots = store)
+
+    runCurrent()
+    advanceTimeBy(1.seconds)
+    playStateManager.playState = PlayStateManager.PlayState.Playing
+    runCurrent()
+    advanceTimeBy(4600.milliseconds)
+    runCurrent()
+    restored.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+
+    advanceTimeBy(500.milliseconds)
+    runCurrent()
+    restored.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+  }
+
+  @Test
+  fun `timer that expired while dead stops the next playback within grace`() = testScope.runTest {
+    val store = MemoryDataStore<SleepTimerSnapshot?>(null)
+    store.updateData {
+      SleepTimerSnapshot(
+        armedDurationMillis = 10_000L,
+        fullDurationMillis = 10_000L,
+        remainingMillis = 8_000L,
+        savedAtEpochMillis = wallClockMs,
+        counting = true,
+      )
+    }
+    wallClockMs += 8_000L + 60_000L
+    playStateManager.playState = PlayStateManager.PlayState.Paused
+    val restored = newTimer(snapshots = store)
+
+    runCurrent()
+    restored.state.value shouldBe SleepTimerState.Enabled.WithDuration(Duration.ZERO)
+
+    playStateManager.playState = PlayStateManager.PlayState.Playing
+    runCurrent()
+    restored.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 1) { playerController.pauseWithRewind(any()) }
+    runCurrent()
+    store.data.first() shouldBe null
+  }
+
+  @Test
+  fun `timer expired longer than grace is discarded instead of pausing next day`() = testScope.runTest {
+    val store = MemoryDataStore<SleepTimerSnapshot?>(null)
+    store.updateData {
+      SleepTimerSnapshot(
+        armedDurationMillis = 10_000L,
+        fullDurationMillis = 10_000L,
+        remainingMillis = 8_000L,
+        savedAtEpochMillis = wallClockMs,
+        counting = true,
+      )
+    }
+    wallClockMs += 8_000L + 31.minutes.inWholeMilliseconds
+    playStateManager.playState = PlayStateManager.PlayState.Paused
+    val restored = newTimer(snapshots = store)
+
+    runCurrent()
+    restored.state.value shouldBe SleepTimerState.Disabled
+    playStateManager.playState = PlayStateManager.PlayState.Playing
+    runCurrent()
+    restored.state.value shouldBe SleepTimerState.Disabled
+    coVerify(exactly = 0) { playerController.pauseWithRewind(any()) }
+    runCurrent()
+    store.data.first() shouldBe null
+  }
+
+  @Test
+  fun `a pause during the tail does not reset the countdown or reopen the progress gate`() = testScope.runTest {
+    sleepTimerPreferenceStore.updateData { it.copy(autoResetEnabled = true, zoneCountedPercent = 30) }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(10.seconds))
+    advanceTimeBy(7500.milliseconds)
+    runCurrent()
+    progressGate.state.value.counting shouldBe false
+
+    playStateManager.playState = PlayStateManager.PlayState.Paused
+    advanceTimeBy(1.seconds)
+    playStateManager.playState = PlayStateManager.PlayState.Playing
+    runCurrent()
+
+    val state = sleepTimer.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
+    (state.leftDuration <= 3.seconds) shouldBe true
+    progressGate.state.value.counting shouldBe false
+
+    advanceTimeBy(4.seconds)
+    runCurrent()
+    sleepTimer.state.value shouldBe SleepTimerState.Disabled
+  }
+
+  @Test
+  fun `restored tail keeps the original progress gate run id`() = testScope.runTest {
+    val store = MemoryDataStore<SleepTimerSnapshot?>(null)
+    store.updateData {
+      SleepTimerSnapshot(
+        armedDurationMillis = 10_000L,
+        fullDurationMillis = 10_000L,
+        remainingMillis = 6_000L,
+        savedAtEpochMillis = wallClockMs,
+        counting = true,
+        tailStarted = true,
+        tailRunId = 1L,
+      )
+    }
+    val freshGate = SleepProgressGateImpl()
+    val restored = newTimer(snapshots = store, gate = freshGate)
+
+    runCurrent()
+    freshGate.state.value.counting shouldBe false
+    freshGate.state.value.runId shouldBe 1L
+    restored.state.value.shouldBeInstanceOf<SleepTimerState.Enabled.WithDuration>()
   }
 
   @Test

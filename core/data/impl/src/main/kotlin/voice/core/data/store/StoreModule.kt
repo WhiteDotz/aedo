@@ -24,6 +24,7 @@ import voice.core.data.ThemeMode
 import voice.core.data.sleeptimer.SleepStop
 import voice.core.data.sleeptimer.SleepTimerChain
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.data.sleeptimer.SleepTimerSnapshot
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -134,6 +135,18 @@ public interface StoreModule {
       serializer = SleepTimerChain.serializer(),
       defaultValue = SleepTimerChain.EMPTY,
       fileName = "sleepTimerChain",
+      replaceCorruptedWithDefault = true,
+    )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @SleepTimerSnapshotStore
+  private fun sleepTimerSnapshotStore(factory: VoiceDataStoreFactory): DataStore<SleepTimerSnapshot?> {
+    return factory.create(
+      serializer = SleepTimerSnapshot.serializer().nullable,
+      defaultValue = null,
+      fileName = "sleepTimerSnapshot",
       replaceCorruptedWithDefault = true,
     )
   }
