@@ -1,5 +1,6 @@
 package voice.features.listeningStats
 
+import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -65,6 +67,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import voice.core.common.rootGraphAs
+import voice.core.ui.formatDuration
 import voice.navigation.Destination
 import voice.navigation.NavEntryProvider
 import voice.core.strings.R as StringsR
@@ -323,11 +326,7 @@ private fun LastTwelveMonths(viewState: ListeningStatsViewState) {
             style = MaterialTheme.typography.titleSmall,
           )
           Text(
-            text = stringResource(
-              StringsR.string.listening_stats_selected_period,
-              selectedPoint.label,
-              formatDuration(selectedPoint.valueMs),
-            ),
+            text = selectedPeriodLabel(selectedPoint.label, selectedPoint.valueMs),
             style = MaterialTheme.typography.labelLarge,
             textAlign = TextAlign.End,
             modifier = Modifier.padding(start = 12.dp),
@@ -366,11 +365,7 @@ private fun InteractiveBarChart(
         animationSpec = spring(),
         label = "Listening bar height",
       )
-      val description = stringResource(
-        StringsR.string.listening_stats_selected_period,
-        point.label,
-        formatDuration(point.valueMs),
-      )
+      val description = selectedPeriodLabel(point.label, point.valueMs)
 
       Column(
         modifier = Modifier
@@ -464,11 +459,7 @@ private fun Records(viewState: ListeningStatsViewState) {
       StatRow(
         label = stringResource(StringsR.string.listening_stats_longest_day),
         value = if (viewState.longestDayMs > 0 && viewState.longestDayLabel != null) {
-          stringResource(
-            StringsR.string.listening_stats_selected_period,
-            formatDuration(viewState.longestDayMs),
-            viewState.longestDayLabel,
-          )
+          selectedPeriodLabel(viewState.longestDayLabel, viewState.longestDayMs)
         } else {
           "—"
         },
@@ -477,11 +468,7 @@ private fun Records(viewState: ListeningStatsViewState) {
       StatRow(
         label = stringResource(StringsR.string.listening_stats_biggest_month),
         value = if (viewState.biggestMonthMs > 0 && viewState.biggestMonthLabel != null) {
-          stringResource(
-            StringsR.string.listening_stats_selected_period,
-            formatDuration(viewState.biggestMonthMs),
-            viewState.biggestMonthLabel,
-          )
+          selectedPeriodLabel(viewState.biggestMonthLabel, viewState.biggestMonthMs)
         } else {
           "—"
         },
@@ -815,16 +802,20 @@ private fun SectionTitle(title: String) {
   )
 }
 
-fun formatDuration(ms: Long): String {
-  val hours = ms / 3_600_000
-  val minutes = (ms % 3_600_000) / 60_000
-  val seconds = (ms % 60_000) / 1_000
-  return when {
-    hours > 0 -> "${hours}h ${minutes}m"
-    minutes > 0 -> "${minutes}m ${seconds}s"
-    seconds > 0 -> "${seconds}s"
-    else -> "0m"
-  }
-}
-
 private const val RECENT_FINISHED_BOOKS = 5
+
+@Composable
+private fun selectedPeriodLabel(
+  label: String,
+  durationMs: Long,
+): String = selectedPeriodLabel(LocalContext.current, label, durationMs)
+
+internal fun selectedPeriodLabel(
+  context: Context,
+  label: String,
+  durationMs: Long,
+): String = context.getString(
+  StringsR.string.listening_stats_selected_period,
+  label,
+  formatDuration(context, durationMs),
+)

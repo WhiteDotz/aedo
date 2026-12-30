@@ -14,9 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import voice.core.data.BookId
 import voice.core.strings.R
@@ -61,6 +64,8 @@ internal fun CoverRow(
               sleepTimerState.chaptersRemaining,
             )
           }
+          val status = sleepTimerStateDescription(LocalResources.current, sleepTimerState)
+          val accessibleLabel = stringResource(R.string.sleep_timer_badge, status)
           Text(
             modifier = Modifier
               .align(Alignment.TopEnd)
@@ -71,7 +76,10 @@ internal fun CoverRow(
                 shape = RoundedCornerShape(percent = 50),
               )
               .padding(horizontal = 10.dp, vertical = 4.dp)
-              .clearAndSetSemantics { contentDescription = label },
+              .clearAndSetSemantics {
+                contentDescription = accessibleLabel
+                stateDescription = status
+              },
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = Color.White,

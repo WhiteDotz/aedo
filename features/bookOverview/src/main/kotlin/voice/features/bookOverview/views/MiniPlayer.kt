@@ -1,5 +1,6 @@
 package voice.features.bookOverview.views
 
+import android.content.res.Resources
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -35,12 +36,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import voice.core.ui.ImmutableFile
+import voice.core.ui.formatTime
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import voice.core.strings.R as StringsR
 import voice.core.ui.R as UiR
 
@@ -52,17 +63,32 @@ import voice.core.ui.R as UiR
 private fun MiniSeekBar(
   fraction: Float,
   onSeek: (Float) -> Unit,
+  title: String,
+  durationMs: Long,
   modifier: Modifier = Modifier,
 ) {
   var dragging by remember { mutableStateOf(false) }
   var dragged by remember { mutableFloatStateOf(0f) }
   val shown = if (dragging) dragged else fraction.coerceIn(0f, 1f)
+  val resources = LocalResources.current
+  val seekDescription = stringResource(StringsR.string.mini_player_seek, title)
+  val seekState = miniSeekStateDescription(resources, shown, durationMs)
   val active = MaterialTheme.colorScheme.primary
   val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
   Box(
     modifier
       .fillMaxWidth()
-      .height(28.dp)
+      // Visual track stays 4 dp, but the touch and accessibility target must be at least 48 dp.
+      .height(48.dp)
+      .semantics {
+        contentDescription = seekDescription
+        stateDescription = seekState
+        progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
+        setProgress { target ->
+          onSeek(target.coerceIn(0f, 1f))
+          true
+        }
+      }
       .pointerInput(Unit) {
         detectTapGestures { offset -> onSeek((offset.x / size.width).coerceIn(0f, 1f)) }
       }
@@ -106,6 +132,7 @@ internal fun MiniPlayer(
   onOpen: () -> Unit,
   onPlayPause: () -> Unit,
   onSeek: (Float) -> Unit,
+  durationMs: Long = 0L,
 ) {
   Surface(
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -115,6 +142,8 @@ internal fun MiniPlayer(
       MiniSeekBar(
         fraction = fraction,
         onSeek = onSeek,
+        title = title,
+        durationMs = durationMs,
         modifier = Modifier
           .fillMaxWidth()
           .padding(horizontal = 12.dp),
@@ -153,5 +182,23 @@ internal fun MiniPlayer(
         }
       }
     }
+  }
+}
+
+internal fun miniSeekStateDescription(
+  resources: Resources,
+  fraction: Float,
+  durationMs: Long,
+): String {
+  val clamped = fraction.coerceIn(0f, 1f)
+  return if (durationMs > 0L) {
+    val positionMs = (durationMs * clamped).roundToLong()
+    resources.getString(
+      StringsR.string.mini_player_seek_state,
+      formatTime(positionMs, durationMs),
+      formatTime(durationMs, durationMs),
+    )
+  } else {
+    resources.getString(StringsR.string.mini_player_seek_percent, (clamped * 100f).roundToInt())
   }
 }

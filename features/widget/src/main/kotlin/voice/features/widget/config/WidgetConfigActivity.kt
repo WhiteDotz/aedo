@@ -36,6 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.zacsweers.metro.Inject
 import voice.core.common.rootGraph
 import voice.core.ui.VoiceTheme
+import voice.core.ui.accessibleSlider
 import voice.features.widget.R
 import voice.features.widget.WidgetGraph
 import voice.features.widget.WidgetUpdater
@@ -111,19 +112,34 @@ class WidgetConfigActivity : ComponentActivity() {
             )
 
             Column {
+              val opacityLabel = stringResource(StringsR.string.widget_config_opacity_label)
+              val opacityText = stringResource(StringsR.string.widget_config_opacity, (alpha * 100).roundToInt())
               Text(
-                stringResource(StringsR.string.widget_config_opacity, (alpha * 100).roundToInt()),
+                opacityText,
                 style = MaterialTheme.typography.titleMedium,
               )
-              Slider(value = alpha, onValueChange = { alpha = it }, valueRange = 0f..1f)
+              Slider(
+                modifier = Modifier.accessibleSlider(label = opacityLabel, valueDescription = opacityText),
+                value = alpha,
+                onValueChange = { alpha = it },
+                valueRange = 0f..1f,
+              )
             }
 
             Column {
+              val textSizeLabel = stringResource(StringsR.string.widget_config_text_size_label)
+              val scaleText = String.format(Locale.ROOT, "%.1f", scale)
+              val textSizeValue = stringResource(StringsR.string.widget_config_text_size, scaleText)
               Text(
-                stringResource(StringsR.string.widget_config_text_size, String.format(Locale.ROOT, "%.1f", scale)),
+                textSizeValue,
                 style = MaterialTheme.typography.titleMedium,
               )
-              Slider(value = scale, onValueChange = { scale = it }, valueRange = 0.5f..2f)
+              Slider(
+                modifier = Modifier.accessibleSlider(label = textSizeLabel, valueDescription = textSizeValue),
+                value = scale,
+                onValueChange = { scale = it },
+                valueRange = 0.5f..2f,
+              )
             }
 
             Spacer(modifier = Modifier.weight(1f))

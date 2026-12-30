@@ -351,6 +351,7 @@ fun BookOverviewScreen(
             cover = currentItem.cover,
             playing = viewState.playButtonState == BookOverviewViewState.PlayButtonState.Playing,
             fraction = currentItem.progress,
+            durationMs = currentItem.durationMs,
             onOpen = { bookOverviewViewModel.onBookClick(currentItem.id) },
             onPlayPause = bookOverviewViewModel::playPause,
             onSeek = bookOverviewViewModel::seekToBookFraction,

@@ -26,8 +26,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import voice.core.data.PlaybackToolbarAction
 import voice.core.strings.R
@@ -69,23 +74,34 @@ internal fun BookPlayAppBar(
     val sleepTimerOn = viewState.sleepTimerState !is BookPlayViewState.SleepTimerViewState.Disabled
     val sleepLeft = when (val state = viewState.sleepTimerState) {
       is BookPlayViewState.SleepTimerViewState.Enabled.WithDuration -> formatTime(state.leftDuration.inWholeMilliseconds)
-      is BookPlayViewState.SleepTimerViewState.Enabled.WithEndOfChapter -> "${state.chaptersRemaining}"
+      is BookPlayViewState.SleepTimerViewState.Enabled.WithEndOfChapter -> state.chaptersRemaining.toString()
       BookPlayViewState.SleepTimerViewState.Disabled -> null
     }
+    val sleepTimerLabel = stringResource(id = R.string.action_sleep)
+    val sleepTimerStatus = sleepTimerStateDescription(LocalResources.current, viewState.sleepTimerState)
     TextButton(
       onClick = onSleepTimerClick,
+      modifier = Modifier.semantics {
+        contentDescription = sleepTimerLabel
+        stateDescription = sleepTimerStatus
+      },
       contentPadding = PaddingValues(horizontal = 8.dp),
     ) {
       Icon(
         // Hollow moon when off, filled when on, plus the time it has left: a crossed-out moon read as
         // "turned off" while the timer was running, and the badge alone lives on the cover.
         imageVector = if (sleepTimerOn) Icons.Filled.Bedtime else Icons.Outlined.Bedtime,
-        contentDescription = stringResource(id = R.string.action_sleep),
+        contentDescription = null,
         tint = if (sleepTimerOn) MaterialTheme.colorScheme.primary else LocalContentColor.current,
       )
       sleepLeft?.let {
         Spacer(Modifier.width(4.dp))
-        Text(text = it, style = MaterialTheme.typography.labelMedium)
+        Text(
+          text = it,
+          style = MaterialTheme.typography.labelMedium,
+          // The visual seconds/chapters count is meaningless alone; the button's stateDescription says it.
+          modifier = Modifier.clearAndSetSemantics {},
+        )
       }
     }
     pinnedActions.forEach { action ->

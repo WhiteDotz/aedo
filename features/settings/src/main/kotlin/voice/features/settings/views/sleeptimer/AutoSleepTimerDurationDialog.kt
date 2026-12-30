@@ -30,6 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import voice.core.strings.R as StringsR
@@ -41,6 +45,7 @@ internal fun AutoSleepTimerDurationDialog(
   onDismiss: () -> Unit,
 ) {
   var duration by remember { mutableIntStateOf(initialDurationMinutes) }
+  val durationText = pluralStringResource(StringsR.plurals.minutes, duration, duration)
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -53,7 +58,7 @@ internal fun AutoSleepTimerDurationDialog(
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Text(
-          text = pluralStringResource(StringsR.plurals.minutes, duration, duration),
+          text = durationText,
           style = MaterialTheme.typography.headlineMedium,
         )
         Spacer(modifier = Modifier.size(16.dp))
@@ -61,13 +66,15 @@ internal fun AutoSleepTimerDurationDialog(
           ContinuousPressIcon(
             onEmit = { if (duration > 1) duration-- },
             icon = Icons.Outlined.Remove,
-            contentDescription = stringResource(StringsR.string.sleep_timer_button_decrement),
+            contentDescription = stringResource(StringsR.string.sleep_timer_minutes_decrement),
+            stateDescription = durationText,
           )
           Spacer(modifier = Modifier.size(24.dp))
           ContinuousPressIcon(
             onEmit = { duration++ },
             icon = Icons.Outlined.Add,
-            contentDescription = stringResource(StringsR.string.sleep_timer_button_increment),
+            contentDescription = stringResource(StringsR.string.sleep_timer_minutes_increment),
+            stateDescription = durationText,
           )
         }
       }
@@ -90,6 +97,7 @@ private fun ContinuousPressIcon(
   onEmit: () -> Unit,
   icon: ImageVector,
   contentDescription: String,
+  stateDescription: String,
   modifier: Modifier = Modifier,
 ) {
   var isPressed by remember { mutableStateOf(false) }
@@ -109,6 +117,10 @@ private fun ContinuousPressIcon(
     contentDescription = contentDescription,
     modifier = modifier
       .size(64.dp)
+      .semantics {
+        this.stateDescription = stateDescription
+        liveRegion = LiveRegionMode.Polite
+      }
       .combinedClickable(
         interactionSource = interactionSource,
         indication = ripple(),

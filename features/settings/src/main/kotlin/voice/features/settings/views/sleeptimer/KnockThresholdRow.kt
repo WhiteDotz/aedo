@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.Flow
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.ui.accessibleSlider
 import kotlin.math.roundToInt
 import voice.core.strings.R as StringsR
 
@@ -83,7 +84,16 @@ internal fun KnockThresholdRow(
         )
       }
     }
+    val thresholdText = stringResource(
+      StringsR.string.pref_sleep_knock_threshold_value,
+      thresholdLevel,
+      SleepTimerPreference.MAX_KNOCK_THRESHOLD_LEVEL,
+    )
     Slider(
+      modifier = Modifier.accessibleSlider(
+        label = stringResource(StringsR.string.pref_sleep_knock_threshold),
+        valueDescription = thresholdText,
+      ),
       value = thresholdLevel.toFloat(),
       onValueChange = { onThresholdChange(it.roundToInt()) },
       valueRange = SleepTimerPreference.MIN_KNOCK_THRESHOLD_LEVEL.toFloat()..SleepTimerPreference.MAX_KNOCK_THRESHOLD_LEVEL.toFloat(),

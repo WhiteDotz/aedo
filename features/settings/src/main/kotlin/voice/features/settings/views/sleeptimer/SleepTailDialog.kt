@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.sleeptimer.SleepZoneMode
+import voice.core.ui.accessibleSlider
 import kotlin.math.roundToInt
 import voice.core.strings.R as StringsR
 
@@ -68,8 +69,13 @@ internal fun SleepTailDialog(
         when (selected) {
           SleepZoneMode.PERCENT -> {
             val counted = percent.roundToInt()
-            Text(stringResource(StringsR.string.pref_sleep_tail_percent, counted, 100 - counted))
+            val percentText = stringResource(StringsR.string.pref_sleep_tail_percent, counted, 100 - counted)
+            Text(percentText)
             Slider(
+              modifier = Modifier.accessibleSlider(
+                label = stringResource(StringsR.string.pref_sleep_tail_mode_percent),
+                valueDescription = percentText,
+              ),
               value = percent,
               onValueChange = { percent = it },
               valueRange = SleepTimerPreference.MIN_COUNTED_PERCENT.toFloat()..SleepTimerPreference.MAX_COUNTED_PERCENT.toFloat(),
@@ -77,8 +83,14 @@ internal fun SleepTailDialog(
             )
           }
           SleepZoneMode.TIME -> {
-            Text(pluralStringResource(StringsR.plurals.pref_sleep_tail_minutes, minutes.roundToInt(), minutes.roundToInt()))
+            val minutesValue = minutes.roundToInt()
+            val minutesText = pluralStringResource(StringsR.plurals.pref_sleep_tail_minutes, minutesValue, minutesValue)
+            Text(minutesText)
             Slider(
+              modifier = Modifier.accessibleSlider(
+                label = stringResource(StringsR.string.pref_sleep_tail_mode_time),
+                valueDescription = minutesText,
+              ),
               value = minutes,
               onValueChange = { minutes = it },
               valueRange = SleepTimerPreference.MIN_UNCOUNTED_MINUTES.toFloat()..SleepTimerPreference.MAX_UNCOUNTED_MINUTES.toFloat(),

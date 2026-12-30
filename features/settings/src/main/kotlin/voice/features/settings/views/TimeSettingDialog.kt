@@ -11,8 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import voice.core.ui.accessibleSlider
 import kotlin.math.roundToInt
 import voice.core.strings.R as StringsR
 
@@ -34,14 +36,11 @@ fun TimeSettingDialog(
     },
     text = {
       Column {
-        Text(
-          LocalResources.current.getQuantityString(
-            textPluralRes,
-            sliderValue.roundToInt(),
-            sliderValue.roundToInt(),
-          ),
-        )
+        val value = sliderValue.roundToInt()
+        val valueText = LocalResources.current.getQuantityString(textPluralRes, value, value)
+        Text(valueText)
         Slider(
+          modifier = Modifier.accessibleSlider(label = title, valueDescription = valueText),
           valueRange = minSeconds.toFloat()..maxSeconds.toFloat(),
           value = sliderValue,
           onValueChange = {

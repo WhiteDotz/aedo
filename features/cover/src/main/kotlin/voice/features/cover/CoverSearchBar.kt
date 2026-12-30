@@ -47,7 +47,7 @@ internal fun CoverSearchBar(
           ) {
             Icon(
               imageVector = Icons.Outlined.Close,
-              contentDescription = stringResource(id = R.string.delete),
+              contentDescription = stringResource(id = R.string.cover_search_clear),
             )
           }
         },

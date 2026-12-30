@@ -44,11 +44,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import voice.core.common.rootGraphAs
 import voice.core.remote.RefreshResult
+import voice.core.ui.rememberLocalTimeFormatter
 import voice.features.remoteLibrary.di.RemoteLibraryGraph
 import voice.features.remoteLibrary.url.PasteUrlDialog
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import voice.core.strings.R as StringsR
 
 @Composable
@@ -269,7 +268,8 @@ private fun RemoteSourceItem.statusText(): String {
   val status = status ?: return stringResource(StringsR.string.remote_sync_never)
   if (status.pending) return stringResource(StringsR.string.remote_sync_pending, status.lastError ?: "")
   val at = status.lastSuccessAt ?: return stringResource(StringsR.string.remote_sync_never)
-  val formatted = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(at)
+  val formatter = rememberLocalTimeFormatter()
+  val formatted = formatter.format(at.atZone(ZoneId.systemDefault()))
   return stringResource(StringsR.string.remote_last_sync, formatted)
 }
 

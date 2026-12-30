@@ -323,7 +323,7 @@ internal fun BookmarkItem(
               content = {
                 Icon(
                   imageVector = Icons.Default.MoreVert,
-                  contentDescription = stringResource(id = StringsR.string.popup_edit),
+                  contentDescription = stringResource(id = StringsR.string.more_options),
                 )
               },
             )

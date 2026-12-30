@@ -193,7 +193,7 @@ private fun FolderOverviewView(
               content = {
                 Icon(
                   imageVector = Icons.Outlined.Delete,
-                  contentDescription = stringResource(StringsR.string.delete),
+                  contentDescription = stringResource(StringsR.string.folder_delete_named, item.name),
                 )
               },
             )

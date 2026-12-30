@@ -473,7 +473,7 @@
     <string name="book_header_collapse_section">Contraer %1$s</string>
     <string name="end_of_chapter_subtitle">Incluye tu capítulo actual</string>
     <plurals name="end_of_chapter_count">
-        <item quantity="one">Fin del capítulo %d</item>
+        <item quantity="one">Fin de %d capítulo</item>
         <item quantity="many">Fin de %d capítulos</item>
         <item quantity="other">Fin de %d capítulos</item>
     </plurals>
@@ -671,4 +671,49 @@
     <string name="library_series_saved">Serie guardada</string>
     <string name="library_series_ungrouped">Libros desagrupados</string>
     <string name="developer_menu_unlocked">Menú de desarrollador desbloqueado</string>
+
+    <string name="back">Atrás</string>
+    <string name="more_options">Más opciones</string>
+    <string name="cover_search_clear">Borrar búsqueda</string>
+    <string name="cover_choose">Elegir portada %1$d de %2$d</string>
+    <string name="folder_delete_named">Eliminar carpeta %1$s</string>
+    <string name="character_edit_named">Editar personaje %1$s</string>
+    <string name="chapter_editor_edit_named">Editar capítulo %1$s</string>
+    <string name="book_time_remaining">Queda %1$s</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_minutes_seconds">%1$d min %2$d s</string>
+    <string name="duration_seconds">%1$d s</string>
+    <string name="duration_zero">0 min</string>
+    <string name="mini_player_seek">Buscar posición en %1$s</string>
+    <string name="mini_player_seek_state">%1$s de %2$s</string>
+    <string name="mini_player_seek_percent">%1$d%%</string>
+    <string name="playback_progress">Posición de reproducción</string>
+    <string name="playback_progress_state">%1$s de %2$s</string>
+    <string name="playback_progress_with_marks">%1$s. %2$s</string>
+    <string name="playback_marks_summary">%1$s; %2$s</string>
+    <string name="playback_mark_listened">Posición guardada en %1$s</string>
+    <string name="playback_mark_timer">Temporizador detenido en %1$s</string>
+    <string name="skip_back_seconds">Retroceder %1$d segundos</string>
+    <string name="skip_forward_seconds">Avanzar %1$d segundos</string>
+    <string name="playback_speed_value">%1$sx</string>
+    <string name="pref_sleep_knock_threshold_value">Nivel %1$d de %2$d</string>
+    <string name="widget_config_opacity_label">Opacidad del fondo</string>
+    <string name="widget_config_text_size_label">Tamaño del texto</string>
+    <string name="widget_skip_label">%1$ds</string>
+    <string name="sleep_timer_minutes_decrement">Reducir los minutos</string>
+    <string name="sleep_timer_minutes_increment">Aumentar los minutos</string>
+    <string name="sleep_timer_chapters_decrement">Reducir los capítulos</string>
+    <string name="sleep_timer_chapters_increment">Aumentar los capítulos</string>
+    <string name="sleep_timer_state_off">Desactivado</string>
+    <plurals name="sleep_timer_state_minutes">
+        <item quantity="one">Queda %1$d minuto</item>
+        <item quantity="many">Quedan %1$d minutos</item>
+        <item quantity="other">Quedan %1$d minutos</item>
+    </plurals>
+    <plurals name="sleep_timer_state_chapters">
+        <item quantity="one">fin de %1$d capítulo</item>
+        <item quantity="many">fin de %1$d capítulos</item>
+        <item quantity="other">fin de %1$d capítulos</item>
+    </plurals>
+    <string name="sleep_timer_badge">Temporizador: %1$s</string>
 </resources>
