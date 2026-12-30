@@ -196,7 +196,7 @@ class HeadlessPlaybackDeviceTest {
     range: LongRange,
   ) {
     withTimeout(10_000) {
-      while (playerController.livePlaybackState(bookId)?.positionMs?.let { it in range } != true) {
+      while (withContext(Dispatchers.Main) { playerController.livePlaybackState(bookId)?.positionMs?.let { it in range } != true }) {
         delay(25)
       }
     }
