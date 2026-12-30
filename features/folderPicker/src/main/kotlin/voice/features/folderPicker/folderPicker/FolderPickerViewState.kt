@@ -9,6 +9,7 @@ data class FolderPickerViewState(val items: List<Item>) {
     val name: String,
     val id: Uri,
     val folderType: FolderType,
+    val bookCount: Int = 0,
   ) : Comparable<Item> {
     override fun compareTo(other: Item): Int {
       return compareValuesBy(this, other, { it.folderType }, { it.name })

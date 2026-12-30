@@ -20,6 +20,7 @@ import voice.core.featureflag.ExperimentalPlaybackPersistenceQualifier
 import voice.core.featureflag.FeatureFlag
 import voice.core.logging.api.Logger
 import voice.core.playback.di.PlaybackScope
+import voice.core.playback.history.PlaybackIntentHolder
 import voice.core.playback.session.MediaId
 import voice.core.playback.session.toMediaIdOrNull
 import voice.core.sleeptimer.SleepProgressGate
@@ -37,6 +38,7 @@ class PositionUpdater(
   private val experimentalPlaybackPersistenceFeatureFlag: FeatureFlag<Boolean>,
   private val sleepProgressGate: SleepProgressGate,
   @SleepStopStore private val sleepStopStore: DataStore<SleepStop?>,
+  private val intentHolder: PlaybackIntentHolder,
 ) : Player.Listener {
 
   private var player: Player? = null
@@ -81,6 +83,11 @@ class PositionUpdater(
     newPosition: Player.PositionInfo,
     reason: Int,
   ) {
+    // The sleep-timer pause / auto-rewind seeks back internally right after stopping. That rewind
+    // is bookkeeping, not where listening ended: recording it would overwrite the tail's real end
+    // position in SleepStop. ListeningEventRecorder clears the flag for the next real seek, so this
+    // listener must stay attached before it (PlaybackModule attach order).
+    if (intentHolder.suppressNextSeek) return
     val oldSnapshot = oldPosition.positionSnapshot()
     val newSnapshot = newPosition.positionSnapshot() ?: player?.positionSnapshot()
     val snapshots = if (oldSnapshot?.mediaId?.bookId != newSnapshot?.mediaId?.bookId) {

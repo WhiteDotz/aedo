@@ -44,12 +44,17 @@
     <string name="backup_choose_folder">Choose backup folder</string>
     <string name="backup_change_folder">Change folder</string>
     <string name="backup_clear_folder">Stop backing up</string>
+    <string name="backup_clear_folder_confirm_title">Stop backing up?</string>
+    <string name="backup_clear_folder_confirm_message">Aedo will stop writing new backups to this folder. Existing saves stay in the folder and are not deleted.</string>
+    <string name="backup_clear_folder_confirm_action">Stop backing up</string>
     <string name="backup_now">Back up now</string>
     <string name="backup_saves">Saves</string>
     <string name="backup_saves_empty">No saves in this folder yet</string>
     <string name="backup_save_manual">Manual</string>
     <string name="backup_save_legacy">Older backup</string>
     <string name="backup_restore_action">Restore</string>
+    <string name="backup_restore_confirm_title">Restore this save?</string>
+    <string name="backup_restore_confirm_message">Restore %1$s (%2$s)? Your library, progress, bookmarks and listening history on this phone will be replaced by this save. Audio files stay untouched.</string>
     <string name="backup_delete_save">Delete save</string>
     <plurals name="backup_restore_unmatched_title">
         <item quantity="one">%1$d book couldn\'t be matched automatically</item>
@@ -186,6 +191,13 @@
     <string name="mark_as_current">Mark as Current</string>
     <string name="mark_as_not_started">Mark as Not Started Yet</string>
     <string name="audiobook_folders_title">Audiobook folders</string>
+    <string name="folder_remove_title">Remove folder?</string>
+    <string name="folder_remove_confirm">Remove folder</string>
+    <string name="folder_removed">Folder removed</string>
+    <plurals name="folder_remove_message">
+      <item quantity="one">Remove “%1$s” (%2$d book)? Your audio files stay on the phone. Add the folder again to restore it.</item>
+      <item quantity="other">Remove “%1$s” (%2$d books)? Your audio files stay on the phone. Add the folder again to restore them.</item>
+    </plurals>
     <string name="pref_audiobook_folders_explanation">Manage folders scanned for audiobooks</string>
     <string name="playback_speed">Playback speed</string>
     <string name="bookmark">Bookmark</string>
@@ -258,7 +270,7 @@
     <string name="remove">Remove</string>
     <string name="play_current">Play current</string>
     <string name="book_header_current">Current</string>
-    <string name="book_header_not_started">Not started Yet</string>
+    <string name="book_header_not_started">Not started yet</string>
     <string name="book_header_completed">Completed</string>
     <string name="book_finished_on">Finished %1$s</string>
     <string name="book_header_expand_section">Expand %1$s</string>
@@ -418,10 +430,10 @@
     <string name="pref_sleep_tail_info">The last part of the timer plays without moving your place in the book: by then you are probably asleep. The next day the app asks whether to keep it.</string>
     <string name="pref_sleep_tail_mode_percent">Share of the timer</string>
     <string name="pref_sleep_tail_mode_time">Fixed minutes</string>
-    <string name="pref_sleep_tail_percent">Counted until %1$d%% of the timer</string>
+    <string name="pref_sleep_tail_percent">Counts first %1$d%% · last %2$d%% uncounted</string>
     <plurals name="pref_sleep_tail_minutes">
-      <item quantity="one">The last %1$d minute does not count</item>
-      <item quantity="other">The last %1$d minutes do not count</item>
+      <item quantity="one">Last %1$d min uncounted</item>
+      <item quantity="other">Last %1$d min uncounted</item>
     </plurals>
     <string name="pref_sleep_wake_window">Listen for a sign for</string>
     <string name="pref_sleep_extension">Time a sign adds</string>
@@ -438,13 +450,15 @@
     <string name="sleep_wake_listening_title">Listening for knocks</string>
     <string name="sleep_wake_listening_text">Shake the phone or knock twice to keep listening</string>
     <string name="sleep_resume_title">Good morning</string>
-    <string name="sleep_resume_message">The timer stopped at %1$s in %2$s. The last stretch played while you were probably asleep.</string>
+    <string name="sleep_resume_message">The timer stopped at %1$s in %2$s. The last counted spot was %3$s.</string>
     <string name="sleep_resume_keep">I heard it all</string>
     <string name="sleep_resume_floor">Back to my last awake spot</string>
     <string name="sleep_resume_starts_heading">Return to a timer start</string>
-    <string name="sleep_resume_start_item">%1$s · %2$s (%3$d min)</string>
-    <string name="sleep_resume_start_item_no_duration">%1$s · %2$s</string>
-    <string name="sleep_resume_book_start">Start book over</string>
+    <string name="sleep_resume_start_item">%1$s · %2$s · %3$s (%4$d min)</string>
+    <string name="sleep_resume_start_item_no_duration">%1$s · %2$s · %3$s</string>
+    <string name="sleep_resume_book_start">Start the book over</string>
+    <string name="sleep_resume_restart_confirm_title">Start the book over?</string>
+    <string name="sleep_resume_restart_confirm_message">Your position will go back to the beginning of the book and this morning\'s prompt will close. Bookmarks and notes are kept.</string>
     <string name="sleep_resume_unknown_chapter">the last chapter</string>
     <string name="pref_ignore_file_tags">Use folder names instead of file tags</string>
     <string name="pref_show_character_list">Show character list</string>
@@ -567,7 +581,7 @@
   <string name="remote_add_source_title">Add a server</string>
   <string name="remote_add_source_explanation">A WebDAV server with your audiobooks, like the one at home. One shared credential for the whole household.</string>
   <string name="remote_url_label">Server address</string>
-  <string name="remote_url_hint">http://mi-servidor:5010/audiolibros/</string>
+  <string name="remote_url_hint">http://my-server:5010/audiobooks/</string>
   <string name="remote_username_label">User</string>
   <string name="remote_password_label">Password</string>
   <string name="remote_probe">Test connection</string>
@@ -585,7 +599,11 @@
   <string name="profile_new">New profile</string>
   <string name="profile_new_hint">Name</string>
   <string name="profile_invalid">Use 1 to 40 characters, no slashes</string>
-  <string name="profile_load_error">Couldn\'t load the profiles: %1$s</string>
+  <string name="profile_load_error">Couldn\'t load the profiles. Check the connection and try again.</string>
+  <string name="profile_switch_title">Switch profile?</string>
+  <string name="profile_switch_confirm">Switch from %1$s to %2$s? Progress saved on this phone stays with the current profile.</string>
+  <string name="profile_switch_action">Switch</string>
+  <string name="profile_switched">Now using profile %1$s</string>
   <string name="profile_change_warning">Progress saved on this phone does not move between profiles.</string>
   <string name="remote_sources_title">Servers and downloads</string>
   <string name="remote_sources_empty">No server yet. Add one to download books and sync progress between phones.</string>
@@ -596,6 +614,8 @@
   <string name="remote_refresh">Refresh library</string>
   <string name="remote_refreshing">Refreshing…</string>
   <string name="remote_delete">Remove server</string>
+  <string name="remote_delete_confirm_title">Remove server?</string>
+  <string name="remote_delete_confirm_message">Remove %1$s? Its saved password and downloaded catalog on this phone will be deleted. Books already downloaded stay.</string>
   <string name="remote_last_sync">Last sync %1$s</string>
   <string name="remote_sync_pending">Pending: %1$s</string>
   <string name="remote_sync_never">Not synced yet</string>

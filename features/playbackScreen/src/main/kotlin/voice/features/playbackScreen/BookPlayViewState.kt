@@ -91,6 +91,10 @@ internal sealed interface BookPlayDialogViewState {
     val asleepAtEpochMillis: Long,
     /** Deduplicated starts armed during that night's chain, in chronological order. */
     val starts: List<StartOption> = emptyList(),
+    /** Where the audio actually stopped deep in the tail; null until a tail reported a position. */
+    val stoppedPositionMs: Long? = null,
+    val stoppedChapterId: ChapterId? = null,
+    val stoppedChapterName: String? = null,
   ) : BookPlayDialogViewState {
 
     data class StartOption(

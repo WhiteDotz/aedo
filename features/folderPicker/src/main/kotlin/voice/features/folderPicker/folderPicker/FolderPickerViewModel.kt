@@ -40,6 +40,7 @@ class FolderPickerViewModel(
               name = documentFile.nameWithoutExtension(),
               id = uri,
               folderType = folderType,
+              bookCount = audiobookFolders.bookCount(uri, folderType),
             )
           }
         }.sortedDescending()
@@ -61,5 +62,10 @@ class FolderPickerViewModel(
 
   fun removeFolder(item: FolderPickerViewState.Item) {
     audiobookFolders.remove(item.id, item.folderType)
+  }
+
+  /** Undo of a folder removal: re-adds the same SAF grant; the next scan restores its books. */
+  fun restoreFolder(item: FolderPickerViewState.Item) {
+    audiobookFolders.add(item.id, item.folderType)
   }
 }

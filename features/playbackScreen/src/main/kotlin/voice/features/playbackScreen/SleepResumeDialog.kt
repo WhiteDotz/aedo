@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -14,6 +15,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,9 +42,12 @@ internal fun SleepResumeDialog(
   dialogState: BookPlayDialogViewState.SleepResume,
   viewModel: BookPlayViewModel,
 ) {
+  var confirmRestart by remember { mutableStateOf(false) }
   val chapterLabel = dialogState.chapterName ?: stringResource(StringsR.string.sleep_resume_unknown_chapter)
+  val stoppedChapterLabel = dialogState.stoppedChapterName ?: chapterLabel
+  val stoppedPositionMs = dialogState.stoppedPositionMs ?: dialogState.floorPositionMs
   val timeOfDay = timeOfDay(dialogState.asleepAtEpochMillis)
-  Dialog(onDismissRequest = viewModel::keepSleepProgress) {
+  Dialog(onDismissRequest = viewModel::dismissSleepResume) {
     Surface(
       shape = MaterialTheme.shapes.extraLarge,
       tonalElevation = 6.dp,
@@ -58,8 +66,9 @@ internal fun SleepResumeDialog(
         Text(
           text = stringResource(
             StringsR.string.sleep_resume_message,
+            formatTime(stoppedPositionMs),
+            stoppedChapterLabel,
             formatTime(dialogState.floorPositionMs),
-            chapterLabel,
           ),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -86,10 +95,12 @@ internal fun SleepResumeDialog(
           )
           Spacer(Modifier.height(8.dp))
           dialogState.starts.forEach { start ->
+            val startChapterLabel = start.chapterName ?: chapterLabel
             val label = if (start.armedMinutes > 0) {
               stringResource(
                 StringsR.string.sleep_resume_start_item,
                 timeOfDay(start.atEpochMillis),
+                startChapterLabel,
                 formatTime(start.positionMs),
                 start.armedMinutes,
               )
@@ -97,6 +108,7 @@ internal fun SleepResumeDialog(
               stringResource(
                 StringsR.string.sleep_resume_start_item_no_duration,
                 timeOfDay(start.atEpochMillis),
+                startChapterLabel,
                 formatTime(start.positionMs),
               )
             }
@@ -119,20 +131,42 @@ internal fun SleepResumeDialog(
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
-          onClick = viewModel::restartBookAfterSleep,
+          onClick = { confirmRestart = true },
           modifier = Modifier.fillMaxWidth(),
         ) {
           Text(stringResource(StringsR.string.sleep_resume_book_start), Modifier.padding(vertical = 4.dp))
         }
         Spacer(Modifier.height(4.dp))
         TextButton(
-          onClick = viewModel::keepSleepProgress,
+          onClick = viewModel::dismissSleepResume,
           modifier = Modifier.align(Alignment.End),
         ) {
           Text(stringResource(StringsR.string.close))
         }
       }
     }
+  }
+  if (confirmRestart) {
+    AlertDialog(
+      onDismissRequest = { confirmRestart = false },
+      title = { Text(stringResource(StringsR.string.sleep_resume_restart_confirm_title)) },
+      text = { Text(stringResource(StringsR.string.sleep_resume_restart_confirm_message)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            confirmRestart = false
+            viewModel.restartBookAfterSleep()
+          },
+        ) {
+          Text(stringResource(StringsR.string.sleep_resume_book_start))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmRestart = false }) {
+          Text(stringResource(StringsR.string.dialog_cancel))
+        }
+      },
+    )
   }
 }
 

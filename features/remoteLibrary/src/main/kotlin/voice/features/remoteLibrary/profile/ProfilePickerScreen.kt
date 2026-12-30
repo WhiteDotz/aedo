@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,9 +49,12 @@ fun ProfilePickerScreen(
   val state by viewModel.state.collectAsState()
   ProfilePickerScreen(
     state = state,
-    onChoose = viewModel::choose,
+    onChoose = viewModel::requestChoose,
     onCreate = viewModel::create,
     onBack = viewModel::back,
+    onConfirmSwitch = viewModel::confirmSwitch,
+    onCancelSwitch = viewModel::cancelSwitch,
+    onRetry = viewModel::load,
   )
 }
 
@@ -59,6 +64,9 @@ internal fun ProfilePickerScreen(
   onChoose: (String) -> Unit,
   onCreate: (String) -> Unit,
   onBack: () -> Unit,
+  onConfirmSwitch: () -> Unit,
+  onCancelSwitch: () -> Unit,
+  onRetry: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var newName by remember { mutableStateOf("") }
@@ -89,13 +97,30 @@ internal fun ProfilePickerScreen(
           modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
       }
-      if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
-      state.error?.let {
+      state.success?.let { name ->
         Text(
-          text = stringResource(StringsR.string.profile_load_error, it),
-          color = MaterialTheme.colorScheme.error,
-          modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+          text = stringResource(StringsR.string.profile_switched, name),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
+      }
+      if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
+      if (state.error) {
+        Row(
+          modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text = stringResource(StringsR.string.profile_load_error),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f),
+          )
+          TextButton(onClick = onRetry) {
+            Text(stringResource(StringsR.string.generic_error_retry))
+          }
+        }
       }
       LazyColumn(Modifier.weight(1f)) {
         items(state.profiles, key = { it }) { profile ->
@@ -132,5 +157,30 @@ internal fun ProfilePickerScreen(
         }
       }
     }
+  }
+  state.pendingSwitch?.let { target ->
+    AlertDialog(
+      onDismissRequest = onCancelSwitch,
+      title = { Text(stringResource(StringsR.string.profile_switch_title)) },
+      text = {
+        Text(
+          stringResource(
+            StringsR.string.profile_switch_confirm,
+            state.current.orEmpty(),
+            target,
+          ),
+        )
+      },
+      confirmButton = {
+        TextButton(onClick = onConfirmSwitch) {
+          Text(stringResource(StringsR.string.profile_switch_action))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = onCancelSwitch) {
+          Text(stringResource(StringsR.string.dialog_cancel))
+        }
+      },
+    )
   }
 }

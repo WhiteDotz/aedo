@@ -170,11 +170,23 @@ class BookPlayViewModel(
       }
       return
     }
+    if (now - stop.atEpochMillis > SLEEP_RESUME_MAX_AGE_MS) {
+      clearSleepResumeStores()
+      return
+    }
     if (stop.bookId != bookId.value) return
+    val book = bookRepository.get(bookId)
+    // Playback after the timer stopped means the listener already moved on: the morning prompt
+    // must not send them backwards to a stale night.
+    if (book != null && book.content.lastPlayedAt.toEpochMilli() > stop.atEpochMillis) {
+      clearSleepResumeStores()
+      return
+    }
     if (now - stop.atEpochMillis < SLEEP_RESUME_MIN_AGE_MS) return
-    val book = bookRepository.get(bookId) ?: return
-    val chapter = book.chapters.firstOrNull { it.id.value == stop.chapterId } ?: return
+    if (book == null) return
     val chapterById = book.chapters.associateBy { it.id.value }
+    val chapter = chapterById[stop.chapterId] ?: return
+    val stoppedChapter = stop.stoppedChapterId?.let { chapterById[it] } ?: chapter
     val starts = sleepTimerChainStore.data.first()
       .forBook(bookId.value)
       .mapNotNull { saved ->
@@ -193,13 +205,33 @@ class BookPlayViewModel(
       chapterName = chapter.name,
       asleepAtEpochMillis = stop.atEpochMillis,
       starts = starts,
+      stoppedPositionMs = stop.stoppedPositionMs,
+      stoppedChapterId = stoppedChapter.id,
+      stoppedChapterName = stoppedChapter.name,
     )
   }
 
-  /** "I heard it all": the audio keeps the place it actually reached, and the night's chain closes. */
-  internal fun keepSleepProgress() {
-    clearSleepResumeState()
+  /** Back/scrim dismissal decides nothing: the pending night stays so the prompt can come back. */
+  internal fun dismissSleepResume() {
     dismissDialog()
+  }
+
+  /**
+   * "I heard it all": the audio keeps the place it actually reached (deep in the tail), and the
+   * night's chain closes.
+   */
+  internal fun keepSleepProgress() {
+    val resume = _dialogState.value as? BookPlayDialogViewState.SleepResume
+    if (resume != null) {
+      player.setPosition(
+        time = resume.stoppedPositionMs ?: resume.floorPositionMs,
+        id = resume.stoppedChapterId ?: resume.chapterId,
+      )
+    }
+    scope.launch {
+      clearSleepResumeStores()
+      dismissDialog()
+    }
   }
 
   /** "Back to my last awake spot": undo the tail nobody remembers hearing, and close the chain. */
@@ -230,10 +262,12 @@ class BookPlayViewModel(
   }
 
   private fun clearSleepResumeState() {
-    scope.launch {
-      sleepStopStore.updateData { null }
-      sleepTimerChainStore.updateData { SleepTimerChain.EMPTY }
-    }
+    scope.launch { clearSleepResumeStores() }
+  }
+
+  private suspend fun clearSleepResumeStores() {
+    sleepStopStore.updateData { null }
+    sleepTimerChainStore.updateData { SleepTimerChain.EMPTY }
   }
 
   @Composable
@@ -681,6 +715,9 @@ private const val MAX_SLEEP_TIME_MINUTES = 12 * 60
 
 /** Hours before the sleep-tail question is worth asking; a 2 a.m. reopen is not a new day. */
 private val SLEEP_RESUME_MIN_AGE_MS = 4.hours.inWholeMilliseconds
+
+/** Older than this and the pending morning prompt is stale: clear it instead of asking. */
+private val SLEEP_RESUME_MAX_AGE_MS = 24.hours.inWholeMilliseconds
 
 private fun SleepTimerState.toViewState(): BookPlayViewState.SleepTimerViewState = when (this) {
   SleepTimerState.Disabled -> BookPlayViewState.SleepTimerViewState.Disabled

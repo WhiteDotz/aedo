@@ -24,6 +24,7 @@ import voice.core.data.ChapterId
 import voice.core.data.repo.BookRepository
 import voice.core.data.sleeptimer.SleepStop
 import voice.core.featureflag.MemoryFeatureFlag
+import voice.core.playback.history.PlaybackIntentHolder
 import voice.core.playback.session.MediaId
 import voice.core.playback.session.search.book
 import voice.core.sleeptimer.SleepProgressGate
@@ -42,7 +43,15 @@ class PositionUpdaterTest {
       playState = PlayStateManager.PlayState.Playing
     }
     val player = player(mediaItem(BookId("book"), ChapterId("chapter")), positionMs = { 1_000L })
-    val updater = PositionUpdater(repo, this, playStateManager, featureFlag, FakeGate(), MemorySleepStopStore())
+    val updater = PositionUpdater(
+      repo,
+      this,
+      playStateManager,
+      featureFlag,
+      FakeGate(),
+      MemorySleepStopStore(),
+      intentHolder(),
+    )
 
     updater.attachTo(player)
     runCurrent()
@@ -96,6 +105,7 @@ class PositionUpdaterTest {
       MemoryFeatureFlag(false),
       FakeGate(),
       MemorySleepStopStore(),
+      intentHolder(),
     )
     updater.attachTo(player(newItem, positionMs = { 1_200L }))
 
@@ -134,6 +144,7 @@ class PositionUpdaterTest {
       MemoryFeatureFlag(false),
       FakeGate(),
       MemorySleepStopStore(),
+      intentHolder(),
     )
     updater.attachTo(player(mediaItem(book.id, book.currentChapter.id)) { positionMs })
 
@@ -165,7 +176,15 @@ class PositionUpdaterTest {
     val playStateManager = PlayStateManager().apply {
       playState = PlayStateManager.PlayState.Playing
     }
-    val updater = PositionUpdater(repo, this, playStateManager, MemoryFeatureFlag(false), gate, stops)
+    val updater = PositionUpdater(
+      repo,
+      this,
+      playStateManager,
+      MemoryFeatureFlag(false),
+      gate,
+      stops,
+      intentHolder(),
+    )
     updater.attachTo(player(mediaItem(book.id, book.currentChapter.id), positionMs = { 5_000L }))
     runCurrent()
     advanceTimeBy(1_001L)
@@ -181,6 +200,42 @@ class PositionUpdaterTest {
     // ... and the tail leaves its own marker for the morning question
     stops.data.value?.floorPositionMs shouldBe 5_000L
     stops.data.value?.bookId shouldBe book.id.value
+    updater.release()
+  }
+
+  @Test
+  fun `suppressed auto-rewind discontinuity does not overwrite the sleep stop`() = runTest {
+    val book = testBook("night")
+    val repo = mockk<BookRepository> {
+      coEvery { updateBook(any(), any()) } just Runs
+    }
+    val gate = FakeGate()
+    val stops = MemorySleepStopStore(
+      SleepStop(
+        runId = 0L,
+        bookId = book.id.value,
+        chapterId = book.currentChapter.id.value,
+        floorPositionMs = 4_000L,
+        stoppedPositionMs = 7_000L,
+        stoppedChapterId = book.currentChapter.id.value,
+        atEpochMillis = 1_000L,
+      ),
+    )
+    gate.stopCounting()
+    val holder = intentHolder(suppressNextSeek = true)
+    val updater = PositionUpdater(repo, this, PlayStateManager(), MemoryFeatureFlag(false), gate, stops, holder)
+    val item = mediaItem(book.id, book.currentChapter.id)
+    updater.attachTo(player(item, positionMs = { 0L }))
+
+    // The sleep-timer pause rewinds a moment after stopping; the discontinuity is suppressed.
+    updater.onPositionDiscontinuity(
+      positionInfo(item, 7_000L),
+      positionInfo(item, 0L),
+      Player.DISCONTINUITY_REASON_SEEK,
+    )
+    runCurrent()
+
+    stops.data.value?.stoppedPositionMs shouldBe 7_000L
     updater.release()
   }
 }
@@ -251,3 +306,9 @@ private fun positionInfo(
   C.INDEX_UNSET,
   C.INDEX_UNSET,
 )
+
+private fun intentHolder(suppressNextSeek: Boolean = false): PlaybackIntentHolder {
+  return mockk(relaxed = true) {
+    every { this@mockk.suppressNextSeek } returns suppressNextSeek
+  }
+}

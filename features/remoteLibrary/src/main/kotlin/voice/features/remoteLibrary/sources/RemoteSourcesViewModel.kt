@@ -60,6 +60,8 @@ data class RemoteSourcesViewState(
   val profile: String? = null,
   val onlyUnmetered: Boolean = true,
   val notice: RemoteSourcesNotice? = null,
+  /** Source ids whose deletion is in flight; their row stays disabled until it finishes. */
+  val deleting: Set<String> = emptySet(),
 )
 
 @Inject
@@ -82,6 +84,9 @@ class RemoteSourcesViewModel(
 
   private val _notice = MutableStateFlow<RemoteSourcesNotice?>(null)
   val notice: StateFlow<RemoteSourcesNotice?> = _notice.asStateFlow()
+
+  private val _deleting = MutableStateFlow<Set<String>>(emptySet())
+  val deleting: StateFlow<Set<String>> = _deleting.asStateFlow()
 
   @Composable
   fun viewState(): RemoteSourcesViewState {
@@ -107,7 +112,8 @@ class RemoteSourcesViewModel(
       }
     }.collectAsState(initial = RemoteSourcesViewState())
     val shown by _notice.collectAsState()
-    return state.copy(notice = shown)
+    val deleting by _deleting.collectAsState()
+    return state.copy(notice = shown, deleting = deleting)
   }
 
   fun refresh(sourceId: String) {
@@ -141,9 +147,15 @@ class RemoteSourcesViewModel(
   fun syncNow() = folderSync.requestSync()
 
   fun delete(sourceId: String) {
+    if (sourceId in _deleting.value) return
+    _deleting.update { it + sourceId }
     scope.launch {
-      credentials.clear(sourceId)
-      sources.delete(sourceId)
+      try {
+        credentials.clear(sourceId)
+        sources.delete(sourceId)
+      } finally {
+        _deleting.update { it - sourceId }
+      }
     }
   }
 

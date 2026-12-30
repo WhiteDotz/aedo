@@ -105,6 +105,8 @@ internal fun BackupScreen(
   }
   // Deleting a save is irreversible — for a data-protection feature, a mis-tap must not destroy one.
   var pendingDelete by remember { mutableStateOf<BackupEntry?>(null) }
+  var pendingRestore by remember { mutableStateOf<BackupEntry?>(null) }
+  var pendingClearFolder by remember { mutableStateOf(false) }
   pendingDelete?.let { entry ->
     AlertDialog(
       onDismissRequest = { pendingDelete = null },
@@ -122,6 +124,58 @@ internal fun BackupScreen(
       },
       dismissButton = {
         TextButton(onClick = { pendingDelete = null }) {
+          Text(stringResource(StringsR.string.dialog_cancel))
+        }
+      },
+    )
+  }
+  pendingRestore?.let { entry ->
+    AlertDialog(
+      onDismissRequest = { pendingRestore = null },
+      title = { Text(stringResource(StringsR.string.backup_restore_confirm_title)) },
+      text = {
+        Text(
+          stringResource(
+            StringsR.string.backup_restore_confirm_message,
+            entry.displayName,
+            entry.savedAt?.formatBackupTime() ?: stringResource(StringsR.string.backup_save_legacy),
+          ),
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            pendingRestore = null
+            onRestore(entry)
+          },
+        ) {
+          Text(stringResource(StringsR.string.backup_restore_action))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingRestore = null }) {
+          Text(stringResource(StringsR.string.dialog_cancel))
+        }
+      },
+    )
+  }
+  if (pendingClearFolder) {
+    AlertDialog(
+      onDismissRequest = { pendingClearFolder = false },
+      title = { Text(stringResource(StringsR.string.backup_clear_folder_confirm_title)) },
+      text = { Text(stringResource(StringsR.string.backup_clear_folder_confirm_message)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            pendingClearFolder = false
+            onClearFolder()
+          },
+        ) {
+          Text(stringResource(StringsR.string.backup_clear_folder_confirm_action))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingClearFolder = false }) {
           Text(stringResource(StringsR.string.dialog_cancel))
         }
       },
@@ -221,7 +275,7 @@ internal fun BackupScreen(
             OutlinedButton(
               modifier = Modifier.weight(1f),
               enabled = !viewState.busy,
-              onClick = onClearFolder,
+              onClick = { pendingClearFolder = true },
             ) {
               Text(stringResource(StringsR.string.backup_clear_folder))
             }
@@ -241,7 +295,7 @@ internal fun BackupScreen(
           SaveRow(
             save = save,
             busy = viewState.busy,
-            onRestore = { onRestore(save) },
+            onRestore = { pendingRestore = save },
             onDelete = { pendingDelete = save },
           )
         }

@@ -142,20 +142,25 @@ internal fun SleepTimerCard(
       modifier = Modifier.clickable { listener.onSleepTailClick() },
       colors = ListItemDefaults.colors(containerColor = Color.Transparent),
       headlineContent = { Text(stringResource(StringsR.string.pref_sleep_tail)) },
-      supportingContent = { Text(stringResource(StringsR.string.pref_sleep_tail_info)) },
-      trailingContent = {
-        Text(
-          text = when (sleep.tailMode) {
-            SleepZoneMode.PERCENT -> "${sleep.countedPercent}%"
-            SleepZoneMode.TIME -> pluralStringResource(
-              StringsR.plurals.minutes,
-              sleep.uncountedMinutes,
-              sleep.uncountedMinutes,
-            )
-          },
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.primary,
-        )
+      supportingContent = {
+        Column {
+          Text(stringResource(StringsR.string.pref_sleep_tail_info))
+          Text(
+            text = when (sleep.tailMode) {
+              SleepZoneMode.PERCENT -> stringResource(
+                StringsR.string.pref_sleep_tail_percent,
+                sleep.countedPercent,
+                100 - sleep.countedPercent,
+              )
+              SleepZoneMode.TIME -> pluralStringResource(
+                StringsR.plurals.pref_sleep_tail_minutes,
+                sleep.uncountedMinutes,
+                sleep.uncountedMinutes,
+              )
+            },
+            color = MaterialTheme.colorScheme.primary,
+          )
+        }
       },
     )
 

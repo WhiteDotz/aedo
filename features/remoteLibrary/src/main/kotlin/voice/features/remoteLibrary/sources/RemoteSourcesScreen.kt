@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -115,6 +117,30 @@ internal fun RemoteSourcesScreen(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  var pendingDelete by remember { mutableStateOf<RemoteSourceItem?>(null) }
+  pendingDelete?.let { item ->
+    AlertDialog(
+      onDismissRequest = { pendingDelete = null },
+      title = { Text(stringResource(StringsR.string.remote_delete_confirm_title)) },
+      text = { Text(stringResource(StringsR.string.remote_delete_confirm_message, item.source.label)) },
+      confirmButton = {
+        TextButton(
+          enabled = item.source.id !in state.deleting,
+          onClick = {
+            pendingDelete = null
+            onDelete(item.source.id)
+          },
+        ) {
+          Text(stringResource(StringsR.string.remote_delete))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingDelete = null }) {
+          Text(stringResource(StringsR.string.dialog_cancel))
+        }
+      },
+    )
+  }
   Scaffold(
     modifier = modifier,
     snackbarHost = { SnackbarHost(snackbar) },
@@ -181,6 +207,7 @@ internal fun RemoteSourcesScreen(
       }
       items(state.items, key = { it.source.id }) { item ->
         val isRefreshing = item.refreshState is SourceRefreshState.Refreshing
+        val isDeleting = item.source.id in state.deleting
         ListItem(
           leadingContent = { Icon(Icons.Outlined.Cloud, contentDescription = null) },
           headlineContent = { Text(item.source.label) },
@@ -204,7 +231,7 @@ internal fun RemoteSourcesScreen(
           trailingContent = {
             Row {
               IconButton(
-                enabled = !isRefreshing,
+                enabled = !isRefreshing && !isDeleting,
                 onClick = { onRefresh(item.source.id) },
               ) {
                 if (isRefreshing) {
@@ -216,9 +243,19 @@ internal fun RemoteSourcesScreen(
                   Icon(Icons.Outlined.Refresh, contentDescription = stringResource(StringsR.string.remote_refresh))
                 }
               }
-              IconButton(onClick = {
-                onDelete(item.source.id)
-              }) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(StringsR.string.remote_delete)) }
+              IconButton(
+                enabled = !isDeleting,
+                onClick = { pendingDelete = item },
+              ) {
+                if (isDeleting) {
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                  )
+                } else {
+                  Icon(Icons.Outlined.Delete, contentDescription = stringResource(StringsR.string.remote_delete))
+                }
+              }
             }
           },
         )
